@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}Analytics | FinSync{% endblock %}
+{% block page_title %}Financial Analytics{% endblock %}
+{% block page_subtitle %}Pandas-powered spending analysis across dates, categories, merchants, and accounts{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('analytics.analytics_page') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;">
+    <div class="form-group" style="margin:0;">
+      <label>Start Date</label>
+      <input type="date" name="start_date" value="{{ start_date }}" class="form-control" />
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>End Date</label>
+      <input type="date" name="end_date" value="{{ end_date }}" class="form-control" />
+    </div>
+    <button type="submit" class="btn btn-primary">Filter Range</button>
+    <a href="{{ url_for('analytics.analytics_page') }}" class="btn btn-secondary">All Time</a>
+  </form>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Income (Period)</div>
+    <div class="kpi-value text-green">{{ data.total_income }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Spent (Period)</div>
+    <div class="kpi-value text-red">{{ data.total_spent }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Average Daily Expense</div>
+    <div class="kpi-value">{{ data.avg_daily_expense }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Highest Expense Category</div>
+    <div class="kpi-value" style="font-size:19px;">{{ data.highest_category }}</div>
+    <div class="kpi-sub">{{ data.highest_category_amount }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Month-on-Month Change</div>
+    <div class="kpi-value">
+      {% if data.mom_change_pct is not none %}
+        {{ data.mom_change_pct }}%
+      {% else %}
+        N/A
+      {% endif %}
+    </div>
+    <div class="kpi-sub">Current vs previous month</div>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:24px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Daily Spending (Last 30 Active Days)</span></div>
+    <div class="chart-box"><canvas id="anDaily"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Weekly Spending Analysis</span></div>
+    <div class="chart-box"><canvas id="anWeekly"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Monthly Income vs Expenses</span></div>
+    <div class="chart-box"><canvas id="anMonthly"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Yearly Spending Summary</span></div>
+    <div class="chart-box"><canvas id="anYearly"></canvas></div>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:24px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Category-wise Spending</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Category</th><th>Count</th><th>Total</th></tr></thead>
+        <tbody>
+          {% for row in data.category_breakdown %}
+          <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td class="text-red"><strong>{{ row.total_formatted }}</strong></td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No category data</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Top Merchants</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Merchant</th><th>Count</th><th>Total</th></tr></thead>
+        <tbody>
+          {% for row in data.merchant_breakdown %}
+          <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td class="text-red"><strong>{{ row.total_formatted }}</strong></td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No merchant data</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Bank Account Comparison</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Account</th><th>Count</th><th>Spent</th></tr></thead>
+        <tbody>
+          {% for row in data.account_breakdown %}
+          <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td><strong>{{ row.total_formatted }}</strong></td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No account data</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Payment Method Comparison</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Method</th><th>Count</th><th>Spent</th></tr></thead>
+        <tbody>
+          {% for row in data.method_breakdown %}
+          <tr><td>{{ row.label }}</td><td>{{ row.count }}</td><td><strong>{{ row.total_formatted }}</strong></td></tr>
+          {% else %}
+          <tr><td colspan="3" class="text-muted">No payment method data</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">Detected Recurring Transactions</span></div>
+  {% if data.recurring %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Merchant</th><th>Category</th><th>Occurrences</th><th>Average Amount</th><th>Last Seen</th></tr></thead>
+      <tbody>
+        {% for r in data.recurring %}
+        <tr>
+          <td><strong>{{ r.merchant }}</strong></td>
+          <td>{{ r.category }}</td>
+          <td>{{ r.count }}</td>
+          <td>{{ r.avg_amount_formatted }}</td>
+          <td>{{ r.last_date }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted">No recurring payments detected yet (requires 2+ similar payments at least 7 days apart).</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const an = {{ data.charts_json | safe }};
+  if (window.Chart) {
+    new Chart(document.getElementById("anDaily"), {
+      type: "bar",
+      data: { labels: an.daily.labels, datasets: [{ label: "Daily Spend (₹)", data: an.daily.values, backgroundColor: "#2563EB" }] },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+    new Chart(document.getElementById("anWeekly"), {
+      type: "line",
+      data: { labels: an.weekly.labels, datasets: [{ label: "Weekly Spend (₹)", data: an.weekly.values, borderColor: "#2563EB", tension: 0.3 }] },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+    new Chart(document.getElementById("anMonthly"), {
+      type: "bar",
+      data: {
+        labels: an.monthly.labels,
+        datasets: [
+          { label: "Income (₹)", data: an.monthly.income, backgroundColor: "#16A34A" },
+          { label: "Expenses (₹)", data: an.monthly.expenses, backgroundColor: "#DC2626" }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+    new Chart(document.getElementById("anYearly"), {
+      type: "bar",
+      data: { labels: an.yearly.labels, datasets: [{ label: "Yearly Spend (₹)", data: an.yearly.values, backgroundColor: "#0F172A" }] },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+</script>
+{% endblock %}

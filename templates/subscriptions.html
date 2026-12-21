@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Subscriptions | FinSync{% endblock %}
+{% block page_title %}Subscription Tracker{% endblock %}
+{% block page_subtitle %}Confirm recurring payments, monitor monthly/annual costs, and track renewal reminders{% endblock %}
+
+{% block content %}
+<div class="kpi-grid" style="margin-bottom:20px;">
+  <div class="kpi-card">
+    <div class="kpi-label">Active Subscriptions</div>
+    <div class="kpi-value">{{ summary.active_count }}</div>
+    <div class="kpi-sub">Confirmed recurring services</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Monthly Subscription Cost</div>
+    <div class="kpi-value text-red">{{ summary.monthly_total_formatted }}</div>
+    <div class="kpi-sub">Normalized monthly cost</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Annual Subscription Cost</div>
+    <div class="kpi-value text-blue">{{ summary.annual_total_formatted }}</div>
+    <div class="kpi-sub">Projected 12-month total</div>
+  </div>
+</div>
+
+{% if candidates %}
+<div class="card" style="margin-bottom:22px;border-left:4px solid var(--royal);">
+  <div class="card-header">
+    <span class="card-title">Detected Recurring Payments (Ready to Confirm)</span>
+    <span class="badge badge-blue">{{ candidates|length }} detected</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Merchant</th><th>Category</th><th>Detected Avg</th><th>Occurrences</th><th>Last Seen</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for c in candidates %}
+        <tr>
+          <td><strong>{{ c.merchant }}</strong></td>
+          <td>{{ c.category }}</td>
+          <td><strong>{{ c.avg_amount_formatted }}</strong></td>
+          <td>{{ c.count }}</td>
+          <td>{{ c.last_date }}</td>
+          <td>
+            <form method="POST" action="{{ url_for('subscriptions.manage_subscriptions') }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="confirm_detected" />
+              <input type="hidden" name="merchant" value="{{ c.merchant }}" />
+              <input type="hidden" name="category" value="{{ c.category }}" />
+              <input type="hidden" name="amount" value="{{ '%.2f'|format(c.avg_amount_paise / 100) }}" />
+              <input type="hidden" name="billing_cycle" value="monthly" />
+              <input type="hidden" name="next_renewal_date" value="{{ default_renewal }}" />
+              <button type="submit" class="btn btn-primary btn-sm">Confirm Subscription</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="grid-1-2">
+  <!-- Add Subscription Form -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Add Subscription</span></div>
+    <form method="POST" action="{{ url_for('subscriptions.manage_subscriptions') }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="add" />
+      <div class="form-group">
+        <label>Service / Merchant *</label>
+        <input type="text" name="merchant" class="form-control" required placeholder="e.g. Netflix, Spotify, iCloud" />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Amount (₹) *</label>
+          <input type="number" step="0.01" min="1" name="amount" class="form-control" required placeholder="199" />
+        </div>
+        <div class="form-group">
+          <label>Billing Cycle</label>
+          <select name="billing_cycle" class="form-control">
+            {% for bc in billing_cycles %}
+              <option value="{{ bc }}" {% if bc == 'monthly' %}selected{% endif %}>{{ bc.title() }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Next Renewal Date</label>
+          <input type="date" name="next_renewal_date" value="{{ default_renewal }}" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Remind Days Before</label>
+          <input type="number" min="0" max="30" name="reminder_days" value="3" class="form-control" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Category</label>
+        <select name="category" class="form-control">
+          {% for cat in categories %}
+            <option value="{{ cat }}" {% if cat == 'Subscriptions' %}selected{% endif %}>{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Save Subscription</button>
+    </form>
+  </div>
+
+  <!-- Confirmed Subscriptions List -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Managed Subscriptions</span></div>
+    {% if summary.subscriptions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Service</th><th>Cost (Cycle)</th><th>Annual</th><th>Next Renewal</th><th>Status</th><th>Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for item in summary.subscriptions %}
+          {% set s = item.sub %}
+          <tr>
+            <td>
+              <strong>{{ s.merchant }}</strong>
+              {% if item.is_due_soon %}<span class="badge badge-amber" style="margin-left:4px;">Due in {{ item.days_until }}d</span>{% endif %}
+              {% if item.is_overdue %}<span class="badge badge-red" style="margin-left:4px;">Overdue</span>{% endif %}
+              <br /><small class="text-muted">{{ s.category }} &bull; Remind {{ s.reminder_days }}d prior</small>
+            </td>
+            <td><strong>{{ item.amount_formatted }}</strong><br /><small class="text-muted">{{ s.billing_cycle.title() }}</small></td>
+            <td>{{ item.annual_formatted }}</td>
+            <td>{{ s.next_renewal_date.strftime('%d %b %Y') }}</td>
+            <td>
+              <span class="badge {% if s.status == 'active' %}badge-green{% elif s.status == 'paused' %}badge-amber{% else %}badge-gray{% endif %}">
+                {{ s.status.title() }}
+              </span>
+            </td>
+            <td>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <form method="POST" action="{{ url_for('subscriptions.manage_subscriptions') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="mark_renewed" />
+                  <input type="hidden" name="subscription_id" value="{{ s.id }}" />
+                  <button type="submit" class="btn btn-secondary btn-sm">Renewed</button>
+                </form>
+                <form method="POST" action="{{ url_for('subscriptions.manage_subscriptions') }}">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="toggle_status" />
+                  <input type="hidden" name="subscription_id" value="{{ s.id }}" />
+                  <input type="hidden" name="status" value="{{ 'paused' if s.status == 'active' else 'active' }}" />
+                  <button type="submit" class="btn btn-secondary btn-sm">{{ 'Pause' if s.status == 'active' else 'Resume' }}</button>
+                </form>
+                <form method="POST" action="{{ url_for('subscriptions.manage_subscriptions') }}" onsubmit="return confirm('Delete this subscription?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                  <input type="hidden" name="action" value="delete" />
+                  <input type="hidden" name="subscription_id" value="{{ s.id }}" />
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No Subscriptions Added Yet</h3>
+        <p>Confirm a detected recurring transaction above or add a subscription on the left.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

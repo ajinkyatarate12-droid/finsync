@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}UPI Tracker | FinSync{% endblock %}
+{% block page_title %}UPI Transaction Tracker{% endblock %}
+{% block page_subtitle %}Analyze payments across Google Pay, PhonePe, Paytm, BHIM UPI, and verified sources{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <i data-lucide="check-circle-2" width="18" height="18"></i>
+  <span>
+    <strong>Platform Accuracy Rule:</strong> FinSync only attributes a transaction to Google Pay, PhonePe, Paytm, or BHIM when the underlying SMS/record explicitly supports it. Otherwise, it is classified honestly as <strong>UPI (Unknown)</strong>.
+  </span>
+</div>
+
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total UPI Spending</div>
+    <div class="kpi-value text-red">{{ total_upi_spent }}</div>
+    <div class="kpi-sub">All recorded UPI debits</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Monthly UPI Spending</div>
+    <div class="kpi-value text-blue">{{ monthly_upi_spent }}</div>
+    <div class="kpi-sub">Current month total</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">UPI Transactions</div>
+    <div class="kpi-value">{{ total_upi_count }}</div>
+    <div class="kpi-sub">Completed UPI payments</div>
+  </div>
+</div>
+
+<!-- Platform Cards -->
+<div class="grid-3" style="margin-bottom:24px;">
+  {% for p in upi_platforms %}
+  {% set st = platform_stats[p] %}
+  <div class="card card-hover">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+      <strong>{{ p }}</strong>
+      <span class="badge badge-blue">{{ st.count }} txns</span>
+    </div>
+    <div style="font-size:20px;font-weight:800;" class="text-red">{{ format_inr(st.spent_paise) }}</div>
+    <small class="text-muted">Received/Refunds: {{ format_inr(st.received_paise) }}</small>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="grid-2" style="margin-bottom:24px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">UPI Platform Spending Comparison</span></div>
+    <div class="chart-box"><canvas id="chartUpiCompare"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Most Frequent UPI Merchants</span></div>
+    {% if frequent_merchants %}
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Merchant</th><th>Total Spent</th></tr></thead>
+        <tbody>
+          {% for m in frequent_merchants %}
+          <tr>
+            <td><strong>{{ m.merchant }}</strong></td>
+            <td class="text-red" style="font-weight:700;">{{ m.amount }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="text-muted">No UPI merchant spending data yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><span class="card-title">UPI Transactions Log</span></div>
+  {% if upi_txns %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Platform</th><th>Merchant</th><th>Category</th><th>Reference</th><th>Amount</th></tr>
+      </thead>
+      <tbody>
+        {% for t in upi_txns %}
+        <tr>
+          <td>{{ t.transaction_date.strftime('%d %b %Y') }}</td>
+          <td><span class="badge badge-blue">{{ t.payment_method }}</span></td>
+          <td><strong>{{ t.merchant }}</strong></td>
+          <td>{{ t.category }}</td>
+          <td>{{ t.transaction_reference or '-' }}</td>
+          <td class="{% if t.transaction_type in ['credit', 'refund'] %}text-green{% else %}text-red{% endif %}" style="font-weight:700;">
+            {{ format_inr(t.amount_paise) }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty-state">
+      <h3>No UPI Transactions Recorded</h3>
+      <p>Record a Google Pay, PhonePe, Paytm, or BHIM payment or test the SMS Simulator.</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const upiData = {{ platform_chart_json | safe }};
+  const ctx = document.getElementById("chartUpiCompare");
+  if (ctx && window.Chart) {
+    new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: upiData.labels,
+        datasets: [{
+          label: "UPI Spending (₹)",
+          data: upiData.spent,
+          backgroundColor: "#2563EB",
+          borderRadius: 6
+        }]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+</script>
+{% endblock %}

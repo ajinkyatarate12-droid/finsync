@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Login | FinSync{% endblock %}
+
+{% block shell %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div style="text-align:center;margin-bottom:24px;">
+      <a href="{{ url_for('home') }}" class="brand-logo" style="justify-content:center;margin-bottom:8px;">
+        <span class="brand-mark">FS</span>
+        <span>Fin<span class="accent">Sync</span></span>
+      </a>
+      <h2 style="font-size:22px;margin-bottom:4px;">Welcome Back</h2>
+      <p class="text-muted" style="font-size:14px;">Sign in to view your unified finance dashboard</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.login') }}" data-loading="true">
+      {{ form.hidden_tag() }}
+
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        {{ form.email(class="form-control", id="email", placeholder="you@example.com") }}
+        {% for err in form.email.errors %}
+          <small class="text-red">{{ err }}</small>
+        {% endfor %}
+      </div>
+
+      <div class="form-group">
+        <label for="login_password">Password</label>
+        <div class="password-wrapper">
+          {{ form.password(class="form-control", id="login_password", placeholder="Enter your password") }}
+          <button type="button" class="toggle-password-btn" data-target="login_password" aria-label="Show password">
+            <i data-lucide="eye" width="17" height="17"></i>
+          </button>
+        </div>
+        {% for err in form.password.errors %}
+          <small class="text-red">{{ err }}</small>
+        {% endfor %}
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;font-size:13px;">
+        <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;">
+          {{ form.remember() }} Remember me
+        </label>
+        <a href="{{ url_for('home') }}" class="text-blue">Back to Home</a>
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;">Sign In</button>
+    </form>
+
+    <p style="text-align:center;margin-top:20px;font-size:14px;color:var(--text-muted);">
+      New to FinSync? <a href="{{ url_for('auth.register') }}" class="text-blue" style="font-weight:600;">Create an account</a>
+    </p>
+  </div>
+</div>
+{% endblock %}

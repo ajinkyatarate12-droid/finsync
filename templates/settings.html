@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+{% block title %}Settings | FinSync{% endblock %}
+{% block page_title %}Account &amp; Sync Settings{% endblock %}
+{% block page_subtitle %}Manage your profile, password, REST API token, and data privacy controls{% endblock %}
+
+{% block content %}
+<div class="grid-2">
+  <!-- Profile Settings -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Profile &amp; Appearance</span></div>
+    <form method="POST" action="{{ url_for('auth.settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="update_profile" />
+
+      <div class="form-group">
+        <label>Full Name</label>
+        <input type="text" name="name" value="{{ current_user.name }}" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>Email Address</label>
+        <input type="email" value="{{ current_user.email }}" class="form-control" disabled />
+      </div>
+      <div class="form-group">
+        <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;">
+          <input type="checkbox" name="dark_mode" {% if current_user.dark_mode %}checked{% endif %} /> Enable Dark Mode by default
+        </label>
+      </div>
+      <button type="submit" class="btn btn-primary">Save Profile</button>
+    </form>
+  </div>
+
+  <!-- Password Change -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Change Password</span></div>
+    <form method="POST" action="{{ url_for('auth.settings') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="change_password" />
+
+      <div class="form-group">
+        <label>Current Password</label>
+        <input type="password" name="current_password" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>New Password (min 8 characters)</label>
+        <input type="password" name="new_password" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>Confirm New Password</label>
+        <input type="password" name="confirm_password" class="form-control" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Update Password</button>
+    </form>
+  </div>
+
+  <!-- REST API Token for Android / Cross-Device Sync -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Android &amp; REST API Access</span></div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:12px;">
+      Use a personal API token to connect your Android companion or curl scripts to <code>/api/v1/sms-sync</code> and <code>/api/v1/transactions</code>. Tokens are hashed with SHA-256 on the server.
+    </p>
+    <p style="font-size:13px;margin-bottom:14px;">
+      <strong>Current Token:</strong>
+      {% if current_user.api_token_prefix %}
+        <code>{{ current_user.api_token_prefix }}</code>
+      {% else %}
+        <span class="text-muted">None generated</span>
+      {% endif %}
+    </p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <form method="POST" action="{{ url_for('auth.settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="generate_api_token" />
+        <button type="submit" class="btn btn-primary">Generate New API Token</button>
+      </form>
+      {% if current_user.api_token_prefix %}
+      <form method="POST" action="{{ url_for('auth.settings') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="revoke_api_token" />
+        <button type="submit" class="btn btn-secondary">Revoke Token</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Danger Zone: Account & Data Deletion -->
+  <div class="card" style="border-color:#fecaca;">
+    <div class="card-header"><span class="card-title text-red">Delete Account &amp; Financial Data</span></div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:12px;">
+      Permanently removes your user profile, bank accounts, transactions, budgets, SMS logs, and notifications. Type your email (<code>{{ current_user.email }}</code>) to confirm.
+    </p>
+    <form method="POST" action="{{ url_for('auth.settings') }}" onsubmit="return confirm('This permanently deletes all your FinSync data. Continue?');">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="delete_account" />
+      <div class="form-group">
+        <label>Confirm Email Address</label>
+        <input type="email" name="confirm_email" class="form-control" required placeholder="{{ current_user.email }}" />
+      </div>
+      <button type="submit" class="btn btn-danger">Permanently Delete Account</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

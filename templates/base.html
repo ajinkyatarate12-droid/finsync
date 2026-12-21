@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token() }}" />
+  <title>{% block title %}FinSync | Smart Finance Dashboard{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+</head>
+<body class="{% if current_user.is_authenticated and current_user.dark_mode %}dark-mode{% endif %}">
+  <!-- Toast Notifications -->
+  <div class="toast-stack" id="toastStack">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="toast toast-{{ category }}" data-auto-dismiss="true">
+            <span>{{ msg }}</span>
+            <button type="button" onclick="this.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-weight:bold;">&times;</button>
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+  </div>
+
+  {% block shell %}
+  <div class="app-shell">
+    <aside class="sidebar" id="appSidebar">
+      <div class="sidebar-brand">
+        <a href="{{ url_for('dashboard.overview') }}" class="brand-logo" style="color:#fff;">
+          <span class="brand-mark">FS</span>
+          <span>Fin<span style="color:#60a5fa;">Sync</span></span>
+        </a>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('dashboard.overview') }}" class="nav-item {% if request.endpoint == 'dashboard.overview' %}active{% endif %}">
+          <i data-lucide="layout-dashboard" width="18" height="18"></i> Overview
+        </a>
+        <a href="{{ url_for('transactions.list_transactions') }}" class="nav-item {% if request.endpoint == 'transactions.list_transactions' %}active{% endif %}">
+          <i data-lucide="arrow-left-right" width="18" height="18"></i> Transactions
+        </a>
+        <a href="{{ url_for('importer.import_csv') }}" class="nav-item {% if request.endpoint == 'importer.import_csv' %}active{% endif %}">
+          <i data-lucide="scan-line" width="18" height="18"></i> Smart Import
+        </a>
+        <a href="{{ url_for('accounts.manage_accounts') }}" class="nav-item {% if request.endpoint == 'accounts.manage_accounts' %}active{% endif %}">
+          <i data-lucide="landmark" width="18" height="18"></i> Bank Accounts
+        </a>
+        <a href="{{ url_for('transactions.upi_tracker') }}" class="nav-item {% if request.endpoint == 'transactions.upi_tracker' %}active{% endif %}">
+          <i data-lucide="smartphone" width="18" height="18"></i> UPI Tracker
+        </a>
+        <a href="{{ url_for('calendar_view.calendar_page') }}" class="nav-item {% if request.endpoint == 'calendar_view.calendar_page' %}active{% endif %}">
+          <i data-lucide="calendar-days" width="18" height="18"></i> Calendar
+        </a>
+        <a href="{{ url_for('analytics.analytics_page') }}" class="nav-item {% if request.endpoint == 'analytics.analytics_page' %}active{% endif %}">
+          <i data-lucide="bar-chart-3" width="18" height="18"></i> Analytics
+        </a>
+        <a href="{{ url_for('budgets.manage_budgets') }}" class="nav-item {% if request.endpoint == 'budgets.manage_budgets' %}active{% endif %}">
+          <i data-lucide="piggy-bank" width="18" height="18"></i> Budgets
+        </a>
+        <a href="{{ url_for('savings.manage_savings') }}" class="nav-item {% if request.endpoint == 'savings.manage_savings' %}active{% endif %}">
+          <i data-lucide="target" width="18" height="18"></i> Savings Goals
+        </a>
+        <a href="{{ url_for('subscriptions.manage_subscriptions') }}" class="nav-item {% if request.endpoint == 'subscriptions.manage_subscriptions' %}active{% endif %}">
+          <i data-lucide="repeat" width="18" height="18"></i> Subscriptions
+        </a>
+        <a href="{{ url_for('splits.manage_splits') }}" class="nav-item {% if request.endpoint == 'splits.manage_splits' %}active{% endif %}">
+          <i data-lucide="users" width="18" height="18"></i> Split Expenses
+        </a>
+        <a href="{{ url_for('insights.insights_page') }}" class="nav-item {% if request.endpoint == 'insights.insights_page' %}active{% endif %}">
+          <i data-lucide="sparkles" width="18" height="18"></i> Smart Insights
+        </a>
+        <a href="{{ url_for('reports.reports_page') }}" class="nav-item {% if request.endpoint == 'reports.reports_page' %}active{% endif %}">
+          <i data-lucide="file-spreadsheet" width="18" height="18"></i> Reports
+        </a>
+        <a href="{{ url_for('auth.settings') }}" class="nav-item {% if request.endpoint == 'auth.settings' %}active{% endif %}">
+          <i data-lucide="settings" width="18" height="18"></i> Settings
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div style="font-size:12px;color:#94a3b8;padding:0 12px 10px;">
+          Signed in as <strong style="color:#fff;">{{ current_user.name }}</strong>
+        </div>
+        <a href="{{ url_for('auth.logout') }}" class="nav-item" style="color:#fca5a5;">
+          <i data-lucide="log-out" width="18" height="18"></i> Logout
+        </a>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open navigation">
+            <i data-lucide="menu" width="20" height="20"></i>
+          </button>
+          <div>
+            <h1 style="font-size:18px;font-weight:700;">{% block page_title %}Dashboard{% endblock %}</h1>
+            <p style="font-size:12px;color:var(--text-muted);">{% block page_subtitle %}All Your Finances. One Place.{% endblock %}</p>
+          </div>
+        </div>
+
+        <div class="topbar-right">
+          <button type="button" id="darkModeBtn" class="icon-btn" title="Toggle Dark Mode" aria-label="Toggle Dark Mode">
+            <i data-lucide="moon" width="18" height="18"></i>
+          </button>
+
+          <form action="{{ url_for('dashboard.mark_notifications_read') }}" method="POST" style="display:inline;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="icon-btn" title="Mark notifications read" aria-label="Notifications">
+              <i data-lucide="bell" width="18" height="18"></i>
+              {% if unread_notifications_count > 0 %}
+                <span class="notif-badge">{{ unread_notifications_count }}</span>
+              {% endif %}
+            </button>
+          </form>
+
+          <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-primary btn-sm">
+            <i data-lucide="plus" width="16" height="16"></i> Add<span class="hide-xs"> Transaction</span>
+          </a>
+        </div>
+      </header>
+
+      <main class="page-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <!-- Floating Local AI Financial Assistant -->
+  <button type="button" class="assistant-fab" id="assistantFab" aria-label="Open FinSync AI Financial Assistant" title="FinSync AI Assistant">
+    <i data-lucide="bot" width="22" height="22"></i>
+  </button>
+
+  <div class="assistant-panel" id="assistantPanel" aria-hidden="true">
+    <div class="assistant-header">
+      <div>
+        <strong>FinSync AI Assistant</strong>
+        <small style="display:block;color:#93c5fd;font-size:11px;">Local DB-Powered &bull; Private</small>
+      </div>
+      <button type="button" id="assistantClose" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;">&times;</button>
+    </div>
+    <div class="assistant-messages" id="assistantMessages">
+      <div class="assistant-msg assistant-bot">
+        Hi {{ current_user.name.split()[0] }}! Ask me about your spending summary, food/shopping categories, budgets, monthly comparisons, recurring bills, savings goals, or split balances.
+      </div>
+    </div>
+    <div class="assistant-chips">
+      <button type="button" class="assistant-chip" data-q="What is my spending summary?">Summary</button>
+      <button type="button" class="assistant-chip" data-q="Compare this month vs last month">Monthly Compare</button>
+      <button type="button" class="assistant-chip" data-q="How are my budgets looking?">Budgets</button>
+      <button type="button" class="assistant-chip" data-q="What are my recurring expenses?">Recurring</button>
+    </div>
+    <form class="assistant-input-row" id="assistantForm">
+      <input type="text" id="assistantInput" class="form-control" placeholder="Ask about your finances..." required />
+      <button type="submit" class="btn btn-primary btn-sm">Send</button>
+    </form>
+  </div>
+  {% endblock %}
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

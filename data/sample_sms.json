@@ -1,0 +1,38 @@
+[
+  {
+    "label": "HDFC UPI Debit (Generic UPI)",
+    "sms": "INR 500.00 debited from A/c XX1234 towards UPI payment to ABC STORE. Ref No 412398761234."
+  },
+  {
+    "label": "SBI Google Pay Swiggy Order",
+    "sms": "Rs.340.00 debited from A/c XX5678 on 09-12-26 to Swiggy via Google Pay (VPA swiggy@okicici). UPI Ref 412398765432."
+  },
+  {
+    "label": "ICICI PhonePe Uber Ride",
+    "sms": "Your ICICI Bank A/c XX1234 is debited for Rs 260.00 on 08-12-2026 towards Uber via PhonePe. UTR 412300991122."
+  },
+  {
+    "label": "Axis Paytm Groceries",
+    "sms": "INR 1,280.00 spent on Axis Bank A/c XX5678 at DMart via Paytm on 07-12-26. Ref: 412377889900."
+  },
+  {
+    "label": "Salary / Stipend Credit",
+    "sms": "INR 25,000.00 credited to A/c XX1234 on 01-12-2026 by Tech Internship Stipend via NEFT Ref NEFT99887766."
+  },
+  {
+    "label": "Amazon Refund Credit",
+    "sms": "Refund of Rs. 499.00 from Amazon has been credited to your HDFC Bank A/c XX1234 on 06-12-26. Ref REF445566."
+  },
+  {
+    "label": "Failed UPI Transaction (Excluded)",
+    "sms": "UPI txn of Rs. 950.00 from A/c XX5678 to Zomato via Google Pay FAILED due to insufficient funds. Ref 412311223344."
+  },
+  {
+    "label": "OTP Security Message (Ignored)",
+    "sms": "482910 is your OTP for HDFC Bank transaction of INR 1,500.00. Do not share this OTP with anyone."
+  },
+  {
+    "label": "Promotional Offer (Ignored)",
+    "sms": "Pre-approved loan up to Rs 5,00,000! Click here to apply now with zero processing fee."
+  }
+]

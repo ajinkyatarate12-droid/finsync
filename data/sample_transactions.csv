@@ -1,0 +1,9 @@
+zDate,Merchant,Description,Amount,Type,Category,Payment Method,Reference
+2026-12-01,Tech Internship Stipend,Monthly internship salary,25000.00,credit,Salary,Bank Transfer,NEFT20261201
+2026-12-02,Swiggy,Lunch biryani order,345.50,debit,Food and Dining,Google Pay,UPI60011223
+2026-12-03,Uber,Cab from hostel to college,215.00,debit,Transportation,PhonePe,UPI60011488
+2026-12-04,DMart,Monthly groceries and toiletries,1420.00,debit,Groceries,Paytm,UPI60011902
+2026-12-05,Netflix,Monthly HD subscription,649.00,debit,Subscriptions,Google Pay,UPI60012110
+2026-12-06,Amazon,Python programming textbook,799.00,debit,Education,Debit Card,POS9901223
+2026-12-07,Apollo Pharmacy,Cold and fever medicine,310.00,debit,Healthcare,BHIM UPI,UPI60012566
+2026-12-08,Amazon Refund,Returned damaged cable,299.00,refund,Other Income,Debit Card,REF8821001

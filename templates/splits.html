@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}Split Expenses | FinSync{% endblock %}
+{% block page_title %}Split Expenses{% endblock %}
+{% block page_subtitle %}Manage group expenses, equal/unequal splits, and manual repayments (no payment processing){% endblock %}
+
+{% block content %}
+<div class="grid-1-2">
+  <!-- Left: Groups List & Create Group -->
+  <div style="display:flex;flex-direction:column;gap:18px;">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Create Expense Group</span></div>
+      <form method="POST" action="{{ url_for('splits.manage_splits') }}" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="create_group" />
+        <div class="form-group">
+          <label>Group Name *</label>
+          <input type="text" name="name" class="form-control" required placeholder="e.g. Goa Trip, Hostel Mess" />
+        </div>
+        <div class="form-group">
+          <label>Other Participants (comma-separated)</label>
+          <input type="text" name="participants" class="form-control" placeholder="Rahul, Priya, Rohan" />
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" name="description" class="form-control" placeholder="Optional group note" />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;">Create Group</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><span class="card-title">Your Groups</span></div>
+      {% if groups %}
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        {% for g in groups %}
+        <a href="{{ url_for('splits.manage_splits', group_id=g.id) }}" class="btn {% if selected_group and selected_group.id == g.id %}btn-primary{% else %}btn-secondary{% endif %}" style="justify-content:space-between;">
+          <span>{{ g.name }}</span>
+          <small>{{ g.participants|length }} members</small>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+        <p class="text-muted" style="font-size:13px;">No groups created yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Right: Active Group Workspace -->
+  <div>
+    {% if selected_group and selected_summary %}
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-header">
+        <div>
+          <span class="card-title">{{ selected_group.name }}</span>
+          {% if selected_group.description %}<br /><small class="text-muted">{{ selected_group.description }}</small>{% endif %}
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <span class="badge badge-blue">Total: {{ selected_summary.total_spent_formatted }}</span>
+          <form method="POST" action="{{ url_for('splits.manage_splits') }}" onsubmit="return confirm('Delete this group and all its split records?');">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="delete_group" />
+            <input type="hidden" name="group_id" value="{{ selected_group.id }}" />
+            <button type="submit" class="btn btn-danger btn-sm">Delete Group</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Add Participant -->
+      <form method="POST" action="{{ url_for('splits.manage_splits') }}" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="add_participant" />
+        <input type="hidden" name="group_id" value="{{ selected_group.id }}" />
+        <input type="text" name="participant_name" class="form-control" style="max-width:240px;" required placeholder="Add friend name..." />
+        <button type="submit" class="btn btn-secondary btn-sm">Add Participant</button>
+      </form>
+
+      <!-- Participant Net Balances -->
+      <div class="grid-3" style="margin-bottom:16px;">
+        {% for b in selected_summary.balances %}
+        <div style="padding:10px 12px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);">
+          <div style="font-weight:600;font-size:13px;">{{ b.participant.name }}</div>
+          <div class="{% if b.net_paise > 0 %}text-green{% elif b.net_paise < 0 %}text-red{% else %}text-muted{% endif %}" style="font-weight:800;font-size:15px;">
+            {% if b.net_paise > 0 %}Gets {{ b.net_formatted }}{% elif b.net_paise < 0 %}Owes {{ b.net_formatted }}{% else %}Settled{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+
+      <!-- Settlement Suggestions -->
+      <h4 style="margin-bottom:8px;font-size:14px;">Suggested Settlements</h4>
+      {% if selected_summary.suggestions %}
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        {% for s in selected_summary.suggestions %}
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);">
+          <span style="font-size:14px;">
+            <strong>{{ s.from_name }}</strong> owes <strong>{{ s.to_name }}</strong>
+            <span class="text-red" style="font-weight:700;margin-left:6px;">{{ s.amount_formatted }}</span>
+          </span>
+          <form method="POST" action="{{ url_for('splits.manage_splits') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <input type="hidden" name="action" value="record_settlement" />
+            <input type="hidden" name="group_id" value="{{ selected_group.id }}" />
+            <input type="hidden" name="from_participant_id" value="{{ s.from_id }}" />
+            <input type="hidden" name="to_participant_id" value="{{ s.to_id }}" />
+            <input type="hidden" name="amount" value="{{ '%.2f'|format(s.amount_paise / 100) }}" />
+            <button type="submit" class="btn btn-primary btn-sm">Mark Settled</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+        <p class="text-green" style="font-size:13px;font-weight:600;">All participants are settled up!</p>
+      {% endif %}
+    </div>
+
+    <!-- Add Split Expense -->
+    <div class="card" style="margin-bottom:18px;">
+      <div class="card-header"><span class="card-title">Add Group Expense</span></div>
+      <form method="POST" action="{{ url_for('splits.manage_splits') }}" data-loading="true">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="add_expense" />
+        <input type="hidden" name="group_id" value="{{ selected_group.id }}" />
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label>Description *</label>
+            <input type="text" name="description" class="form-control" required placeholder="e.g. Dinner, Cab, Tickets" />
+          </div>
+          <div class="form-group">
+            <label>Total Amount (₹) *</label>
+            <input type="number" step="0.01" min="0.01" name="total_amount" class="form-control" required placeholder="1200" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="form-group">
+            <label>Paid By</label>
+            <select name="paid_by_id" class="form-control">
+              {% for p in selected_group.participants %}
+                <option value="{{ p.id }}">{{ p.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Split Mode</label>
+            <select name="split_type" id="splitTypeSelect" class="form-control" onchange="toggleSplitMode()">
+              <option value="equal">Equal Split</option>
+              <option value="unequal">Unequal Custom Amounts</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Date</label>
+            <input type="date" name="expense_date" value="{{ today_str }}" class="form-control" />
+          </div>
+        </div>
+
+        <div id="equalSplitBox" class="form-group">
+          <label>Split Equally Among:</label>
+          <div style="display:flex;flex-wrap:wrap;gap:12px;">
+            {% for p in selected_group.participants %}
+            <label style="display:inline-flex;align-items:center;gap:6px;font-weight:500;">
+              <input type="checkbox" name="split_participants" value="{{ p.id }}" checked /> {{ p.name }}
+            </label>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div id="unequalSplitBox" class="form-group" style="display:none;">
+          <label>Enter Exact Share (₹) per Participant (must sum to Total Amount):</label>
+          <div class="grid-3">
+            {% for p in selected_group.participants %}
+            <div>
+              <small>{{ p.name }}</small>
+              <input type="number" step="0.01" min="0" name="share_{{ p.id }}" value="0" class="form-control" />
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Add Split Expense</button>
+      </form>
+    </div>
+
+    <!-- Expense & Repayment History -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Group Expenses</span></div>
+        {% if selected_group.expenses %}
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Description</th><th>Paid By</th><th>Split</th><th>Amount</th></tr></thead>
+            <tbody>
+              {% for e in selected_group.expenses %}
+              <tr>
+                <td>{{ e.expense_date.strftime('%d %b') }}</td>
+                <td><strong>{{ e.description }}</strong></td>
+                <td>{{ e.paid_by.name }}</td>
+                <td><span class="badge badge-gray">{{ e.split_type.title() }}</span></td>
+                <td><strong>{{ format_inr(e.total_amount_paise) }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+          <p class="text-muted" style="font-size:13px;">No expenses recorded in this group yet.</p>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Repayment History</span></div>
+        {% if selected_group.settlements %}
+        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+          {% for st in selected_group.settlements %}
+          <div style="padding:8px 10px;border-radius:8px;background:var(--surface-alt);display:flex;justify-content:space-between;">
+            <span><strong>{{ st.from_participant.name }}</strong> paid <strong>{{ st.to_participant.name }}</strong></span>
+            <strong class="text-green">{{ format_inr(st.amount_paise) }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+          <p class="text-muted" style="font-size:13px;">No manual repayments logged yet.</p>
+        {% endif %}
+      </div>
+    </div>
+    {% else %}
+      <div class="empty-state">
+        <i data-lucide="users" width="36" height="36" class="text-blue"></i>
+        <h3>No Split Expense Groups Yet</h3>
+        <p>Create a group on the left to split hostel, dinner, or travel bills cleanly with friends.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function toggleSplitMode() {
+    const mode = document.getElementById("splitTypeSelect").value;
+    document.getElementById("equalSplitBox").style.display = mode === "equal" ? "flex" : "none";
+    document.getElementById("unequalSplitBox").style.display = mode === "unequal" ? "flex" : "none";
+  }
+</script>
+{% endblock %}

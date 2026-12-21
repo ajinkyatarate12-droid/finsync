@@ -1,0 +1,438 @@
+{% extends "base.html" %}
+{% block title %}Transactions | FinSync{% endblock %}
+{% block page_title %}Transactions{% endblock %}
+{% block page_subtitle %}Add, edit, search, filter, import, and export your financial records{% endblock %}
+
+{% block content %}
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;">
+  <div style="display:flex;flex-wrap:wrap;gap:10px;">
+    <button type="button" class="btn btn-primary" onclick="openModal('addTxnModal')">
+      <i data-lucide="plus" width="16" height="16"></i> New Transaction
+    </button>
+    <a href="{{ url_for('importer.import_csv') }}" class="btn btn-secondary">
+      <i data-lucide="scan-line" width="16" height="16"></i> Smart Import
+    </a>
+    <a href="{{ url_for('transactions.export_transactions_csv') }}" class="btn btn-secondary">
+      <i data-lucide="download" width="16" height="16"></i> Export CSV
+    </a>
+  </div>
+  <span class="badge badge-blue">{{ transactions|length }} matching transaction(s)</span>
+</div>
+
+<!-- Search, Filter & Sort -->
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('transactions.list_transactions') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end;">
+    <div class="form-group" style="margin:0;">
+      <label>Search</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control" placeholder="Merchant, note, ref..." />
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Type</label>
+      <select name="type" class="form-control">
+        <option value="">All Types</option>
+        {% for tt in txn_types %}
+          <option value="{{ tt }}" {% if filters.type == tt %}selected{% endif %}>{{ tt.title() }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Category</label>
+      <select name="category" class="form-control">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+          <option value="{{ c }}" {% if filters.category == c %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Payment Method</label>
+      <select name="method" class="form-control">
+        <option value="">All Methods</option>
+        {% for pm in payment_methods %}
+          <option value="{{ pm }}" {% if filters.method == pm %}selected{% endif %}>{{ pm }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Account</label>
+      <select name="account_id" class="form-control">
+        <option value="">All Accounts</option>
+        {% for a in accounts %}
+          <option value="{{ a.id }}" {% if filters.account_id == a.id %}selected{% endif %}>{{ a.account_nickname }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Sort By</label>
+      <select name="sort" class="form-control">
+        <option value="date_desc" {% if filters.sort == 'date_desc' %}selected{% endif %}>Newest First</option>
+        <option value="date_asc" {% if filters.sort == 'date_asc' %}selected{% endif %}>Oldest First</option>
+        <option value="amount_desc" {% if filters.sort == 'amount_desc' %}selected{% endif %}>Amount: High to Low</option>
+        <option value="amount_asc" {% if filters.sort == 'amount_asc' %}selected{% endif %}>Amount: Low to High</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button type="submit" class="btn btn-primary" style="flex:1;">Apply</button>
+      <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-secondary">Reset</a>
+    </div>
+  </form>
+</div>
+
+<!-- Transactions Table -->
+<div class="card">
+  {% if transactions %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Merchant &amp; Description</th>
+          <th>Category</th>
+          <th>Method</th>
+          <th>Account</th>
+          <th>Type</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        <tr>
+          <td>{{ t.transaction_date.strftime('%d %b %Y, %H:%M') }}</td>
+          <td>
+            <strong>{{ t.merchant }}</strong>
+            {% if t.description %}<br /><small class="text-muted">{{ t.description }}</small>{% endif %}
+          </td>
+          <td><span class="badge badge-gray">{{ t.category }}</span></td>
+          <td>{{ t.payment_method }}</td>
+          <td>
+            {% if t.account %}{{ t.account.account_nickname }}{% else %}<span class="text-muted">Unassigned</span>{% endif %}
+            {% if t.transaction_type == 'transfer' and t.transfer_account %}
+              <br /><small class="text-blue">&rarr; {{ t.transfer_account.account_nickname }}</small>
+            {% endif %}
+          </td>
+          <td>{{ t.transaction_type.title() }}</td>
+          <td class="{% if t.transaction_type in ['credit', 'refund'] %}text-green{% elif t.transaction_type == 'debit' %}text-red{% else %}text-blue{% endif %}" style="font-weight:700;">
+            {% if t.transaction_type in ['credit', 'refund'] %}+{% elif t.transaction_type == 'debit' %}-{% endif %}{{ format_inr(t.amount_paise) }}
+          </td>
+          <td>
+            <span class="badge {% if t.status == 'completed' %}badge-green{% elif t.status == 'failed' %}badge-red{% else %}badge-amber{% endif %}">
+              {{ t.status.replace('_', ' ').title() }}
+            </span>
+          </td>
+          <td>
+            <div style="display:flex;gap:6px;">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                onclick="showTransactionDetails(this)"
+                data-id="{{ t.id }}"
+                data-amount="{{ '%.2f'|format(t.amount_float) }}"
+                data-type="{{ t.transaction_type }}"
+                data-merchant="{{ t.merchant }}"
+                data-description="{{ t.description }}"
+                data-category="{{ t.category }}"
+                data-method="{{ t.payment_method }}"
+                data-account-name="{{ t.account.account_nickname if t.account else 'Unassigned' }}"
+                data-date-display="{{ t.transaction_date.strftime('%d %b %Y %H:%M') }}"
+                data-reference="{{ t.transaction_reference or '' }}"
+                data-source="{{ t.source }}"
+                data-status="{{ t.status }}"
+              >View</button>
+
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                onclick="populateEditTransactionModal(this)"
+                data-id="{{ t.id }}"
+                data-amount="{{ '%.2f'|format(t.amount_float) }}"
+                data-type="{{ t.transaction_type }}"
+                data-merchant="{{ t.merchant }}"
+                data-description="{{ t.description }}"
+                data-category="{{ t.category }}"
+                data-method="{{ t.payment_method }}"
+                data-account-id="{{ t.account_id or '' }}"
+                data-transfer-account-id="{{ t.transfer_account_id or '' }}"
+                data-date="{{ t.transaction_date.strftime('%Y-%m-%dT%H:%M') }}"
+                data-reference="{{ t.transaction_reference or '' }}"
+                data-status="{{ t.status }}"
+              >Edit</button>
+
+              <form method="POST" action="{{ url_for('transactions.list_transactions') }}" onsubmit="return confirm('Delete this transaction?');" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="action" value="delete" />
+                <input type="hidden" name="transaction_id" value="{{ t.id }}" />
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <i data-lucide="receipt" width="36" height="36" class="text-muted"></i>
+    <h3>No Transactions Found</h3>
+    <p>Add a transaction manually, import a bank statement CSV, or try the SMS simulator.</p>
+    <button type="button" class="btn btn-primary" onclick="openModal('addTxnModal')">Add First Transaction</button>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Add Transaction Modal -->
+<div class="modal-backdrop" id="addTxnModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <span class="card-title">Add Transaction</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('addTxnModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('transactions.list_transactions') }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="add" />
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Amount (₹) *</label>
+          <input type="number" step="0.01" min="0.01" name="amount" class="form-control" required placeholder="500.00" />
+        </div>
+        <div class="form-group">
+          <label>Transaction Type *</label>
+          <select name="transaction_type" id="add_type" class="form-control" onchange="toggleTransferField('add_type', 'add_transfer_group')">
+            <option value="debit">Debit (Expense)</option>
+            <option value="credit">Credit (Income)</option>
+            <option value="refund">Refund</option>
+            <option value="transfer">Internal Transfer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Merchant / Payee *</label>
+          <input type="text" name="merchant" class="form-control" required placeholder="e.g. Swiggy, Amazon, Stipend" />
+        </div>
+        <div class="form-group">
+          <label>Category (Auto-detects if Auto)</label>
+          <select name="category" class="form-control">
+            <option value="Auto">Auto-Categorize</option>
+            {% for c in categories %}
+              <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select name="payment_method" class="form-control">
+            {% for pm in payment_methods %}
+              <option value="{{ pm }}">{{ pm }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Bank Account</label>
+          <select name="account_id" class="form-control">
+            <option value="">-- Unassigned --</option>
+            {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.account_nickname }} ({{ a.masked_account }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" id="add_transfer_group" style="display:none;">
+        <label>Destination Account (For Internal Transfer)</label>
+        <select name="transfer_account_id" class="form-control">
+          <option value="">-- Select Target Account --</option>
+          {% for a in accounts %}
+            <option value="{{ a.id }}">{{ a.account_nickname }} ({{ a.masked_account }})</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Date &amp; Time</label>
+          <input type="datetime-local" name="transaction_date" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Reference / UTR (Optional)</label>
+          <input type="text" name="transaction_reference" class="form-control" placeholder="e.g. UPI41200911" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Description</label>
+        <input type="text" name="description" class="form-control" placeholder="Optional note" />
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addTxnModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Transaction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Transaction Modal -->
+<div class="modal-backdrop" id="editTxnModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <span class="card-title">Edit Transaction</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('editTxnModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('transactions.list_transactions') }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="edit" />
+      <input type="hidden" name="transaction_id" id="edit_txn_id" />
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Amount (₹)</label>
+          <input type="number" step="0.01" min="0.01" name="amount" id="edit_amount" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select name="transaction_type" id="edit_type" class="form-control" onchange="toggleTransferField('edit_type', 'edit_transfer_group')">
+            <option value="debit">Debit</option>
+            <option value="credit">Credit</option>
+            <option value="refund">Refund</option>
+            <option value="transfer">Internal Transfer</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Merchant</label>
+          <input type="text" name="merchant" id="edit_merchant" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Category</label>
+          <select name="category" id="edit_category" class="form-control">
+            {% for c in categories %}
+              <option value="{{ c }}">{{ c }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Payment Method</label>
+          <select name="payment_method" id="edit_method" class="form-control">
+            {% for pm in payment_methods %}
+              <option value="{{ pm }}">{{ pm }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Account</label>
+          <select name="account_id" id="edit_account_id" class="form-control">
+            <option value="">-- Unassigned --</option>
+            {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.account_nickname }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group" id="edit_transfer_group" style="display:none;">
+        <label>Destination Account</label>
+        <select name="transfer_account_id" id="edit_transfer_account_id" class="form-control">
+          <option value="">-- Select Target --</option>
+          {% for a in accounts %}
+            <option value="{{ a.id }}">{{ a.account_nickname }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Date &amp; Time</label>
+          <input type="datetime-local" name="transaction_date" id="edit_date" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Status</label>
+          <select name="status" id="edit_status" class="form-control">
+            <option value="completed">Completed</option>
+            <option value="needs_review">Needs Review</option>
+            <option value="failed">Failed</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Reference</label>
+          <input type="text" name="transaction_reference" id="edit_reference" class="form-control" />
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <input type="text" name="description" id="edit_description" class="form-control" />
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('editTxnModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update Transaction</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Transaction Details Modal -->
+<div class="modal-backdrop" id="detailTxnModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <span class="card-title">Transaction Details <span id="detail_id" class="text-muted"></span></span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('detailTxnModal')">&times;</button>
+    </div>
+    <div style="display:grid;gap:10px;font-size:14px;">
+      <div><strong>Merchant:</strong> <span id="detail_merchant"></span></div>
+      <div><strong>Amount:</strong> <span id="detail_amount"></span> (<span id="detail_type"></span>)</div>
+      <div><strong>Category:</strong> <span id="detail_category"></span></div>
+      <div><strong>Payment Method:</strong> <span id="detail_method"></span></div>
+      <div><strong>Account:</strong> <span id="detail_account"></span></div>
+      <div><strong>Date &amp; Time:</strong> <span id="detail_date"></span></div>
+      <div><strong>Reference Number:</strong> <span id="detail_reference"></span></div>
+      <div><strong>Source:</strong> <span id="detail_source"></span> &bull; <strong>Status:</strong> <span id="detail_status"></span></div>
+      <div><strong>Description:</strong> <span id="detail_description"></span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  let knownTxnCount = null;
+  let knownLatestId = null;
+
+  async function watchLiveTransactions() {
+    try {
+      const res = await fetch("{{ url_for('dashboard.live_dashboard_data') }}");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (knownTxnCount === null) {
+        knownTxnCount = data.txn_count;
+        knownLatestId = data.latest_txn_id;
+        return;
+      }
+      if (
+        (data.txn_count !== knownTxnCount || data.latest_txn_id !== knownLatestId) &&
+        !document.querySelector(".modal-backdrop.open")
+      ) {
+        window.location.reload();
+      }
+    } catch (_) {}
+  }
+
+  watchLiveTransactions();
+  setInterval(watchLiveTransactions, 4000);
+</script>
+{% endblock %}

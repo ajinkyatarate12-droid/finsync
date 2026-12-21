@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Transaction Calendar | FinSync{% endblock %}
+{% block page_title %}Transaction Calendar{% endblock %}
+{% block page_subtitle %}Interactive monthly calendar of recorded income, expenses, and transfers{% endblock %}
+
+{% block content %}
+<div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+  <span class="badge badge-green">Green = Income / Refund</span>
+  <span class="badge badge-red">Red = Expense (Debit)</span>
+  <span class="badge badge-blue">Blue = Internal Transfer</span>
+</div>
+
+<div class="card">
+  <div id="transactionCalendar"></div>
+</div>
+
+<!-- Calendar Event Details Modal -->
+<div class="modal-backdrop" id="calEventModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <span class="card-title">Transaction Details</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('calEventModal')">&times;</button>
+    </div>
+    <div style="display:grid;gap:8px;font-size:14px;">
+      <div><strong>Merchant:</strong> <span id="cal_merchant"></span></div>
+      <div><strong>Amount:</strong> <span id="cal_amount"></span> (<span id="cal_type"></span>)</div>
+      <div><strong>Category:</strong> <span id="cal_category"></span></div>
+      <div><strong>Payment Method:</strong> <span id="cal_method"></span></div>
+      <div><strong>Date &amp; Time:</strong> <span id="cal_date"></span></div>
+      <div><strong>Status:</strong> <span id="cal_status"></span></div>
+      <div><strong>Description:</strong> <span id="cal_description"></span></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const el = document.getElementById("transactionCalendar");
+    if (!el || !window.FullCalendar) return;
+
+    const calendar = new FullCalendar.Calendar(el, {
+      initialView: "dayGridMonth",
+      height: "auto",
+      headerToolbar: {
+        left: "prev,next today",
+        center: "title",
+        right: "dayGridMonth,listMonth"
+      },
+      events: "{{ url_for('calendar_view.calendar_events') }}",
+      eventClick: function (info) {
+        const p = info.event.extendedProps;
+        document.getElementById("cal_merchant").textContent = p.merchant || "-";
+        document.getElementById("cal_amount").textContent = p.amount || "-";
+        document.getElementById("cal_type").textContent = p.type || "-";
+        document.getElementById("cal_category").textContent = p.category || "-";
+        document.getElementById("cal_method").textContent = p.method || "-";
+        document.getElementById("cal_date").textContent = p.date || "-";
+        document.getElementById("cal_status").textContent = p.status || "-";
+        document.getElementById("cal_description").textContent = p.description || "-";
+        openModal("calEventModal");
+      }
+    });
+    calendar.render();
+  });
+</script>
+{% endblock %}

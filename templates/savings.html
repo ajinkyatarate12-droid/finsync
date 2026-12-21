@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Savings Goals | FinSync{% endblock %}
+{% block page_title %}Savings Goals{% endblock %}
+{% block page_subtitle %}Track target amounts, target dates, progress bars, and contribution history{% endblock %}
+
+{% block content %}
+<div class="kpi-grid" style="margin-bottom:20px;">
+  <div class="kpi-card">
+    <div class="kpi-label">Active Goals <i data-lucide="target" width="16" height="16"></i></div>
+    <div class="kpi-value">{{ summaries|length }}</div>
+    <div class="kpi-sub">Tracked savings targets</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Saved <i data-lucide="piggy-bank" width="16" height="16" class="text-green"></i></div>
+    <div class="kpi-value text-green">{{ total_saved }}</div>
+    <div class="kpi-sub">Total contributions recorded</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Combined Targets <i data-lucide="flag" width="16" height="16" class="text-blue"></i></div>
+    <div class="kpi-value text-blue">{{ total_target }}</div>
+    <div class="kpi-sub">Sum of goal targets</div>
+  </div>
+</div>
+
+<div class="grid-1-2">
+  <!-- Create Savings Goal -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Create Savings Goal</span></div>
+    <form method="POST" action="{{ url_for('savings.manage_savings') }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="add_goal" />
+      <div class="form-group">
+        <label>Goal Name *</label>
+        <input type="text" name="name" class="form-control" required placeholder="e.g. Emergency Fund, Laptop Upgrade" />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Target Amount (₹) *</label>
+          <input type="number" step="0.01" min="1" name="target_amount" class="form-control" required placeholder="25000" />
+        </div>
+        <div class="form-group">
+          <label>Initial Contribution (₹)</label>
+          <input type="number" step="0.01" min="0" name="initial_amount" class="form-control" value="0" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Target Date (Optional)</label>
+        <input type="date" name="target_date" class="form-control" />
+      </div>
+      <div class="form-group">
+        <label>Notes</label>
+        <input type="text" name="notes" class="form-control" placeholder="Optional savings note" />
+      </div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">Create Goal</button>
+    </form>
+  </div>
+
+  <!-- Goals List & Contributions -->
+  <div style="display:flex;flex-direction:column;gap:16px;">
+    {% if summaries %}
+      {% for item in summaries %}
+      {% set g = item.goal %}
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <div>
+            <h3 style="font-size:17px;">{{ g.name }}</h3>
+            <small class="text-muted">
+              {% if g.target_date %}Target: {{ g.target_date.strftime('%d %b %Y') }}{% else %}No deadline{% endif %}
+              {% if item.days_left is not none and item.status != 'Completed' %}
+                &bull; {{ item.days_left }} day(s) left
+              {% endif %}
+            </small>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <span class="badge {% if item.status == 'Completed' %}badge-green{% elif item.status == 'Overdue' %}badge-red{% else %}badge-blue{% endif %}">
+              {{ item.status }} ({{ item.progress_pct }}%)
+            </span>
+            <form method="POST" action="{{ url_for('savings.manage_savings') }}" onsubmit="return confirm('Delete this savings goal?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <input type="hidden" name="action" value="delete_goal" />
+              <input type="hidden" name="goal_id" value="{{ g.id }}" />
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        </div>
+
+        <div class="progress-track" style="margin-bottom:10px;">
+          <div class="progress-fill {% if item.progress_pct >= 100 %}progress-green{% elif item.progress_pct >= 50 %}progress-green{% else %}progress-amber{% endif %}" style="width: {{ item.progress_pct }}%;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:13px;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+          <span>Saved: <strong class="text-green">{{ item.current_formatted }}</strong></span>
+          <span>Target: <strong>{{ item.target_formatted }}</strong></span>
+          <span>Remaining: <strong class="text-blue">{{ item.remaining_formatted }}</strong></span>
+        </div>
+
+        <!-- Add Contribution Form -->
+        <form method="POST" action="{{ url_for('savings.manage_savings') }}" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+          <input type="hidden" name="action" value="contribute" />
+          <input type="hidden" name="goal_id" value="{{ g.id }}" />
+          <input type="number" step="0.01" min="1" name="amount" class="form-control" style="width:140px;" required placeholder="Add ₹" />
+          <input type="text" name="note" class="form-control" style="flex:1;min-width:150px;" placeholder="Contribution note" />
+          <button type="submit" class="btn btn-primary btn-sm">Add Contribution</button>
+        </form>
+
+        {% if item.contributions %}
+        <details>
+          <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--royal);">Contribution History ({{ item.contributions|length }})</summary>
+          <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px;font-size:13px;">
+            {% for c in item.contributions %}
+            <div style="display:flex;justify-content:space-between;padding:6px 10px;border-radius:8px;background:var(--surface-alt);">
+              <span>{{ c.note }} <small class="text-muted">({{ c.contributed_at.strftime('%d %b %Y') }})</small></span>
+              <strong class="text-green">+{{ format_inr(c.amount_paise) }}</strong>
+            </div>
+            {% endfor %}
+          </div>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="empty-state">
+        <i data-lucide="piggy-bank" width="36" height="36" class="text-blue"></i>
+        <h3>No Savings Goals Yet</h3>
+        <p>Create your first goal on the left to start tracking deposits toward your target.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

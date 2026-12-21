@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}SMS Integration &amp; Simulator | FinSync{% endblock %}
+{% block page_title %}SMS Transaction Integration{% endblock %}
+{% block page_subtitle %}Test synthetic bank/UPI SMS parsing and review Android companion architecture{% endblock %}
+
+{% block content %}
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Sync Status</div>
+    <div class="kpi-value {% if current_user.sms_sync_enabled %}text-green{% else %}text-red{% endif %}">
+      {% if current_user.sms_sync_enabled %}Active{% else %}Paused{% endif %}
+    </div>
+    <div class="kpi-sub">
+      <form method="POST" action="{{ url_for('dashboard.sms_integration') }}" style="margin-top:6px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="toggle_sync" />
+        <button type="submit" class="btn btn-secondary btn-sm">
+          {% if current_user.sms_sync_enabled %}Pause / Disconnect{% else %}Enable SMS Sync{% endif %}
+        </button>
+      </form>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Last Synchronization</div>
+    <div class="kpi-value" style="font-size:18px;">
+      {% if current_user.sms_last_sync_at %}
+        {{ current_user.sms_last_sync_at.strftime('%d %b %Y, %H:%M') }}
+      {% else %}
+        Never synced
+      {% endif %}
+    </div>
+    <div class="kpi-sub">UTC timestamp</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Imported Transactions</div>
+    <div class="kpi-value text-blue">{{ imported_count }}</div>
+    <div class="kpi-sub">Stored without raw SMS text</div>
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:24px;">
+  <!-- SMS Simulator & Parser Testing Interface -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Synthetic SMS Parser Simulator</span>
+      <span class="badge badge-blue">Demo &amp; Testing</span>
+    </div>
+    <form method="POST" action="{{ url_for('dashboard.sms_integration') }}" id="smsForm">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <div class="form-group">
+        <label for="sms_text">Paste Synthetic Bank / UPI SMS</label>
+        <textarea name="sms_text" id="sms_text" rows="4" class="form-control" required placeholder="e.g. INR 500.00 debited from A/c XX1234 towards UPI payment to ABC STORE.">{% if request.form.get('sms_text') %}{{ request.form.get('sms_text') }}{% endif %}</textarea>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <button type="submit" name="action" value="preview_sms" class="btn btn-secondary">Preview Extraction</button>
+        <button type="submit" name="action" value="import_sms" class="btn btn-primary">Parse &amp; Save to Dashboard</button>
+      </div>
+    </form>
+
+    {% if preview_result %}
+    <div style="margin-top:18px;padding:14px;border-radius:12px;background:var(--surface-alt);border:1px solid var(--border);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <strong>Parser Extraction Preview</strong>
+        <span class="badge {% if preview_result.status == 'valid' %}badge-green{% elif preview_result.status == 'needs_review' %}badge-amber{% else %}badge-red{% endif %}">
+          {{ preview_result.status }}
+        </span>
+      </div>
+      <p class="text-muted" style="font-size:13px;margin-bottom:10px;">{{ preview_result.reason }}</p>
+      {% if preview_result.data %}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:13px;">
+          <div><strong>Amount:</strong> ₹{{ '%.2f'|format(preview_result.data.amount) }}</div>
+          <div><strong>Type:</strong> {{ preview_result.data.transaction_type.title() }}</div>
+          <div><strong>Merchant:</strong> {{ preview_result.data.merchant }}</div>
+          <div><strong>Method:</strong> {{ preview_result.data.payment_method }}</div>
+          <div><strong>Account:</strong> {{ preview_result.data.masked_account or 'Not found' }}</div>
+          <div><strong>Category:</strong> {{ preview_result.data.category }}</div>
+          <div><strong>Reference:</strong> {{ preview_result.data.transaction_reference or 'N/A' }}</div>
+          <div><strong>Bank:</strong> {{ preview_result.data.bank_name or 'Unspecified' }}</div>
+        </div>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Quick Synthetic Samples -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">1-Click Synthetic SMS Examples</span></div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:12px;">Click any synthetic sample to test valid UPI debits, refunds, failed alerts, OTP exclusion, and promo filtering:</p>
+    <div style="display:flex;flex-direction:column;gap:8px;max-height:330px;overflow-y:auto;">
+      {% for item in sample_messages %}
+      <button
+        type="button"
+        class="btn btn-secondary"
+        style="justify-content:flex-start;text-align:left;white-space:normal;padding:10px 12px;font-weight:500;"
+        onclick="document.getElementById('sms_text').value = this.dataset.sms;"
+        data-sms="{{ item.sms }}"
+      >
+        <div>
+          <strong style="display:block;font-size:13px;color:var(--royal);">{{ item.label }}</strong>
+          <small class="text-muted">{{ item.sms }}</small>
+        </div>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- Import History -->
+<div class="card" style="margin-bottom:24px;">
+  <div class="card-header">
+    <span class="card-title">SMS Import Audit Log (Privacy-Safe)</span>
+    <small class="text-muted">Only SHA-256 fingerprints are kept — raw SMS text is never stored</small>
+  </div>
+  {% if logs %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Timestamp</th><th>Status</th><th>Fingerprint (SHA-256)</th><th>Parser Note</th></tr></thead>
+      <tbody>
+        {% for log in logs %}
+        <tr>
+          <td>{{ log.imported_at.strftime('%d %b %Y, %H:%M') }}</td>
+          <td>
+            <span class="badge {% if log.processing_status == 'imported' %}badge-green{% elif log.processing_status in ['duplicate', 'needs_review'] %}badge-amber{% else %}badge-red{% endif %}">
+              {{ log.processing_status }}
+            </span>
+          </td>
+          <td><code>{{ log.message_fingerprint[:16] }}...</code></td>
+          <td>{{ log.parser_note }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="text-muted">No SMS logs yet. Test a synthetic message above!</p>
+  {% endif %}
+</div>
+
+<!-- Android Integration Architecture & Policy Note -->
+<div class="card">
+  <div class="card-header"><span class="card-title">Android Companion Integration &amp; Policy Documentation</span></div>
+  <p style="font-size:14px;color:var(--text-muted);margin-bottom:10px;">
+    A web browser cannot directly access an Android device's SMS inbox. In production on an Android phone (such as Oppo F21s Pro), automatic transaction capture requires a separate permission-based Android companion app or NotificationListenerService that filters OTPs locally and forwards only structured JSON fields to <code>POST /api/v1/sms-sync</code> using your personal API token.
+  </p>
+  <ul style="padding-left:20px;font-size:14px;color:var(--text-muted);display:grid;gap:6px;">
+    <li><strong>Google Play SMS Policy:</strong> Apps requesting <code>READ_SMS</code> are restricted unless approved as default SMS/finance handlers; using Android <code>NotificationListenerService</code> with explicit user consent avoids broad inbox access.</li>
+    <li><strong>Privacy Minimization:</strong> OTPs, authentication codes, and unrelated personal chats stay strictly on-device and are never uploaded.</li>
+    <li><strong>Setup Guide:</strong> Generate an API token in <a href="{{ url_for('auth.settings') }}" class="text-blue">Settings</a> and see <code>docs/ANDROID_INTEGRATION.md</code> for endpoint payload examples.</li>
+  </ul>
+</div>
+{% endblock %}

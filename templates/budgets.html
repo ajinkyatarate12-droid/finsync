@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Budgets | FinSync{% endblock %}
+{% block page_title %}Budget Management{% endblock %}
+{% block page_subtitle %}Set monthly spending limits and monitor utilization with color-coded alerts{% endblock %}
+
+{% block content %}
+<div class="grid-1-2">
+  <!-- Create / Update Budget -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Set Monthly Budget</span></div>
+    <form method="POST" action="{{ url_for('budgets.manage_budgets', month=selected_month, year=selected_year) }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="save" />
+      <input type="hidden" name="budget_id" id="budget_edit_id" />
+
+      <div class="form-group">
+        <label>Category</label>
+        <select name="category" id="budget_category" class="form-control">
+          {% for c in budget_choices %}
+            <option value="{{ c }}">{{ c }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Month (1-12)</label>
+          <input type="number" min="1" max="12" name="month" value="{{ selected_month }}" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Year</label>
+          <input type="number" min="2020" max="2035" name="year" value="{{ selected_year }}" class="form-control" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Budget Amount (₹)</label>
+        <input type="number" step="0.01" min="1" name="budget_amount" id="budget_amount_input" class="form-control" required placeholder="5000.00" />
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;">Save Budget</button>
+    </form>
+  </div>
+
+  <!-- Budget List & Utilization Bars -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Budgets for {{ selected_month }}/{{ selected_year }}</span>
+      <form method="GET" action="{{ url_for('budgets.manage_budgets') }}" style="display:flex;gap:8px;align-items:center;">
+        <input type="number" min="1" max="12" name="month" value="{{ selected_month }}" class="form-control" style="width:70px;padding:6px;" />
+        <input type="number" min="2020" max="2035" name="year" value="{{ selected_year }}" class="form-control" style="width:90px;padding:6px;" />
+        <button type="submit" class="btn btn-secondary btn-sm">View</button>
+      </form>
+    </div>
+
+    {% if summaries %}
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        {% for b in summaries %}
+        <div style="padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface-alt);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <div>
+              <strong>{{ b.category }}</strong>
+              <span class="badge {% if b.bar_color == 'red' %}badge-red{% elif b.bar_color == 'amber' %}badge-amber{% else %}badge-green{% endif %}" style="margin-left:8px;">
+                {{ b.status_label }} ({{ b.utilization_pct }}%)
+              </span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                onclick="editBudget('{{ b.id }}', '{{ b.category }}', '{{ b.budget_paise / 100 }}')"
+              >Edit</button>
+              <form method="POST" action="{{ url_for('budgets.manage_budgets', month=selected_month, year=selected_year) }}" onsubmit="return confirm('Delete this budget?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="action" value="delete" />
+                <input type="hidden" name="budget_id" value="{{ b.id }}" />
+                <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="progress-track" style="margin-bottom:8px;">
+            <div class="progress-fill progress-{{ b.bar_color }}" style="width: {{ b.bar_width_pct }}%;"></div>
+          </div>
+
+          <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--text-muted);flex-wrap:wrap;gap:8px;">
+            <span>Budget: <strong>{{ b.budget_formatted }}</strong></span>
+            <span>Spent: <strong class="text-red">{{ b.spent_formatted }}</strong></span>
+            <span>Remaining: <strong class="{% if b.remaining_paise < 0 %}text-red{% else %}text-green{% endif %}">{{ b.remaining_formatted }}</strong></span>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No Budgets Set for This Month</h3>
+        <p>Create an Overall monthly budget or category-specific limits using the form on the left.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function editBudget(id, category, amount) {
+    document.getElementById("budget_edit_id").value = id;
+    document.getElementById("budget_category").value = category;
+    document.getElementById("budget_amount_input").value = parseFloat(amount).toFixed(2);
+    document.getElementById("budget_amount_input").focus();
+  }
+</script>
+{% endblock %}

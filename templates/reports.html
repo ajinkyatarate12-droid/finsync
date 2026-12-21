@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Reports | FinSync{% endblock %}
+{% block page_title %}Financial Reports{% endblock %}
+{% block page_subtitle %}Generate and download branded FinSync reports in CSV and PDF formats{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('reports.reports_page') }}" style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;">
+    <div class="form-group" style="margin:0;min-width:240px;">
+      <label>Report Type</label>
+      <select name="report_type" class="form-control">
+        {% for key, label in report_types %}
+          <option value="{{ key }}" {% if selected_type == key %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Month</label>
+      <input type="number" min="1" max="12" name="month" value="{{ selected_month }}" class="form-control" style="width:90px;" />
+    </div>
+    <div class="form-group" style="margin:0;">
+      <label>Year</label>
+      <input type="number" min="2020" max="2035" name="year" value="{{ selected_year }}" class="form-control" style="width:100px;" />
+    </div>
+    <button type="submit" class="btn btn-primary">Preview Report</button>
+    <a href="{{ url_for('reports.download_report', report_type=selected_type, month=selected_month, year=selected_year, format='csv') }}" class="btn btn-secondary">
+      <i data-lucide="file-spreadsheet" width="16" height="16"></i> Download CSV
+    </a>
+    <a href="{{ url_for('reports.download_report', report_type=selected_type, month=selected_month, year=selected_year, format='pdf') }}" class="btn btn-primary">
+      <i data-lucide="file-text" width="16" height="16"></i> Download PDF
+    </a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">{{ report_title }}</span>
+    <span class="badge badge-blue">{{ rows|length }} row(s)</span>
+  </div>
+
+  {% if summary %}
+  <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:18px;padding:12px 14px;background:var(--surface-alt);border-radius:12px;">
+    {% for k, v in summary %}
+      <div><small class="text-muted">{{ k }}:</small> <strong>{{ v }}</strong></div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          {% for h in headers %}<th>{{ h }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for cell in row %}<td>{{ cell }}</td>{% endfor %}
+        </tr>
+        {% else %}
+        <tr><td colspan="{{ headers|length }}" class="text-muted">No matching records for this report period.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

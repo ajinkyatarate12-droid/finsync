@@ -1,0 +1,435 @@
+{% extends "base.html" %}
+{% block title %}Overview | FinSync{% endblock %}
+{% block page_title %}Financial Overview{% endblock %}
+{% block page_subtitle %}Live metrics calculated dynamically from your recorded accounts and transactions{% endblock %}
+
+{% block content %}
+<div class="info-banner" style="justify-content:space-between;flex-wrap:wrap;">
+  <div style="display:flex;align-items:center;gap:10px;flex:1;min-width:240px;">
+    <i data-lucide="info" width="18" height="18"></i>
+    <span>
+      <strong>Tracked Balance Notice:</strong> All figures shown below are dynamically calculated from transactions and opening balances recorded in FinSync, not live bank API balances. Internal self-transfers are excluded from income/expense totals to avoid double-counting.
+    </span>
+  </div>
+  <span class="badge badge-green" id="localDbBadge">&#9679; Local Database Connected</span>
+</div>
+
+<!-- 6 Dynamic Summary Cards -->
+<div class="kpi-grid">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Recorded Balance <i data-lucide="wallet" width="16" height="16"></i></div>
+    <div class="kpi-value" id="kpiBalance">{{ summary.total_recorded_balance }}</div>
+    <div class="kpi-sub" id="kpiAccountCount">Across {{ summary.account_count }} tracked account(s)</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Income <i data-lucide="trending-up" width="16" height="16" class="text-green"></i></div>
+    <div class="kpi-value text-green" id="kpiIncome">{{ summary.total_income }}</div>
+    <div class="kpi-sub">Credits &amp; refunds</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Expenses <i data-lucide="trending-down" width="16" height="16" class="text-red"></i></div>
+    <div class="kpi-value text-red" id="kpiExpenses">{{ summary.total_expenses }}</div>
+    <div class="kpi-sub">Completed debits</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Net Cash Flow <i data-lucide="activity" width="16" height="16"></i></div>
+    <div class="kpi-value {% if summary.net_cash_flow_positive %}text-green{% else %}text-red{% endif %}" id="kpiNetFlow">{{ summary.net_cash_flow }}</div>
+    <div class="kpi-sub">Income minus expenses</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Monthly Spending <i data-lucide="calendar" width="16" height="16"></i></div>
+    <div class="kpi-value text-red" id="kpiMonthlySpend">{{ summary.monthly_spending }}</div>
+    <div class="kpi-sub">Current month debits</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Remaining Budget <i data-lucide="piggy-bank" width="16" height="16"></i></div>
+    <div class="kpi-value {% if summary.has_budget and not summary.remaining_budget_positive %}text-red{% else %}text-blue{% endif %}" id="kpiRemainingBudget">
+      {{ summary.remaining_budget }}
+    </div>
+    <div class="kpi-sub"><a href="{{ url_for('budgets.manage_budgets') }}" class="text-blue">Manage monthly budgets &rarr;</a></div>
+  </div>
+</div>
+
+{% if not has_data %}
+<div class="empty-state" id="emptyDashboardState" style="margin-bottom:24px;">
+  <i data-lucide="sparkles" width="38" height="38" class="text-blue"></i>
+  <h3>Your FinSync Dashboard Is Ready</h3>
+  <p>Add your first bank account or transaction, test the SMS Parser Simulator, or load synthetic demo data to explore all charts and analytics immediately.</p>
+  <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap;">
+    <form method="POST" action="{{ url_for('transactions.load_demo_data') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <button type="submit" class="btn btn-primary">Load Synthetic Demo Data</button>
+    </form>
+    <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-secondary">Add Transaction Manually</a>
+    <a href="{{ url_for('importer.import_csv') }}" class="btn btn-secondary">Smart Import (OCR / PDF / CSV)</a>
+  </div>
+</div>
+{% endif %}
+
+<!-- 6 Interactive Chart.js Charts -->
+<div class="grid-2" style="margin-bottom:22px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Monthly Income vs Expenses</span></div>
+    <div class="chart-box"><canvas id="chartMonthlyIncomeExpense"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Category-wise Expense Distribution</span></div>
+    <div class="chart-box"><canvas id="chartCategoryDistribution"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Weekly Spending Trends</span></div>
+    <div class="chart-box"><canvas id="chartWeeklyTrends"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">UPI vs Bank &amp; Card Comparison</span></div>
+    <div class="chart-box"><canvas id="chartPaymentComparison"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Monthly Savings Trends</span></div>
+    <div class="chart-box"><canvas id="chartMonthlySavings"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><span class="card-title">Daily Transaction Activity (14 Days)</span></div>
+    <div class="chart-box"><canvas id="chartDailyActivity"></canvas></div>
+  </div>
+</div>
+
+<!-- Optional Dynamic Insights & Planner Widgets -->
+<div class="grid-3" style="margin-bottom:22px;">
+  <!-- 1. Upcoming Subscriptions -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Upcoming Subscriptions</span>
+      <a href="{{ url_for('subscriptions.manage_subscriptions') }}" class="text-blue" style="font-size:12px;font-weight:600;">Manage &rarr;</a>
+    </div>
+    {% if upcoming_subscriptions %}
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        {% for u in upcoming_subscriptions %}
+        <div style="display:flex;justify-content:space-between;">
+          <span><strong>{{ u.sub.merchant }}</strong> <small class="text-muted">({{ u.sub.next_renewal_date.strftime('%d %b') }})</small></span>
+          <strong class="text-red">{{ u.amount_formatted }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="font-size:13px;">No subscriptions due in the next 14 days.</p>
+    {% endif %}
+  </div>
+
+  <!-- 2. Savings Goal Progress -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Savings Goal Progress</span>
+      <a href="{{ url_for('savings.manage_savings') }}" class="text-blue" style="font-size:12px;font-weight:600;">Goals &rarr;</a>
+    </div>
+    {% if savings_goals %}
+      <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+        {% for sg in savings_goals %}
+        <div>
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <strong>{{ sg.goal.name }}</strong>
+            <span>{{ sg.progress_pct }}%</span>
+          </div>
+          <div class="progress-track"><div class="progress-fill progress-green" style="width:{{ sg.progress_pct }}%;"></div></div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="font-size:13px;">No savings goals yet. <a href="{{ url_for('savings.manage_savings') }}" class="text-blue">Create one</a>.</p>
+    {% endif %}
+  </div>
+
+  <!-- 3. Predicted Monthly Expenses -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Predicted Monthly Expenses</span>
+      <a href="{{ url_for('insights.insights_page') }}" class="text-blue" style="font-size:12px;font-weight:600;">Details &rarr;</a>
+    </div>
+    {% if forecast.available %}
+      <div style="font-size:22px;font-weight:800;" class="text-blue">{{ forecast.estimated_next_month }}</div>
+      <small class="text-muted">Estimate ({{ forecast.confidence }}) via Linear Regression.</small>
+    {% else %}
+      <p class="text-muted" style="font-size:13px;">{{ forecast.note }}</p>
+    {% endif %}
+  </div>
+
+  <!-- 4. Unusual Spending Alerts -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Unusual Spending Alerts</span>
+      <span class="badge badge-amber">Isolation Forest</span>
+    </div>
+    {% if unusual_alerts.available and unusual_alerts['items'] %}
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        {% for al in unusual_alerts['items'][:3] %}
+        <div style="display:flex;justify-content:space-between;">
+          <span><strong>{{ al.merchant }}</strong> <small class="text-muted">({{ al.date }})</small></span>
+          <strong class="text-red">{{ al.amount }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="font-size:13px;">{{ unusual_alerts.note }}</p>
+    {% endif %}
+  </div>
+
+  <!-- 5. Top Spending Merchants -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Top Spending Merchants</span>
+      <a href="{{ url_for('analytics.analytics_page') }}" class="text-blue" style="font-size:12px;font-weight:600;">Analytics &rarr;</a>
+    </div>
+    {% if top_merchants %}
+      <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;">
+        {% for m in top_merchants %}
+        <div style="display:flex;justify-content:space-between;">
+          <strong>{{ m.merchant }}</strong>
+          <strong class="text-red">{{ m.amount }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="font-size:13px;">No completed debit merchants recorded yet.</p>
+    {% endif %}
+  </div>
+
+  <!-- 6. Pending Split Expenses -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Pending Split Expenses</span>
+      <a href="{{ url_for('splits.manage_splits') }}" class="text-blue" style="font-size:12px;font-weight:600;">Splits &rarr;</a>
+    </div>
+    {% if pending_splits.pending_count > 0 %}
+      <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">Pending total: <strong>{{ pending_splits.pending_total_formatted }}</strong></div>
+      <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
+        {% for sp in pending_splits['items'][:3] %}
+        <div><strong>{{ sp.from_name }}</strong> &rarr; {{ sp.to_name }}: <strong class="text-red">{{ sp.amount_formatted }}</strong></div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="font-size:13px;">No pending group settlements.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Recent Transactions & Alerts -->
+<div class="grid-2-1">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Recent Transactions</span>
+      <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-secondary btn-sm">View All</a>
+    </div>
+    {% if recent_transactions %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Merchant</th>
+            <th>Category</th>
+            <th>Method</th>
+            <th>Type</th>
+            <th>Amount</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody id="recentTxnsBody">
+          {% for t in recent_transactions %}
+          <tr>
+            <td>{{ t.transaction_date.strftime('%d %b %Y') }}</td>
+            <td>
+              <strong>{{ t.merchant }}</strong>
+              {% if t.description %}<br /><small class="text-muted">{{ t.description[:35] }}</small>{% endif %}
+            </td>
+            <td><span class="badge badge-gray">{{ t.category }}</span></td>
+            <td>{{ t.payment_method }}</td>
+            <td>{{ t.transaction_type.title() }}</td>
+            <td class="{% if t.transaction_type in ['credit', 'refund'] %}text-green{% elif t.transaction_type == 'debit' %}text-red{% else %}text-blue{% endif %}" style="font-weight:700;">
+              {% if t.transaction_type in ['credit', 'refund'] %}+{% elif t.transaction_type == 'debit' %}-{% endif %}{{ format_inr(t.amount_paise) }}
+            </td>
+            <td>
+              <span class="badge {% if t.status == 'completed' %}badge-green{% elif t.status == 'failed' %}badge-red{% else %}badge-amber{% endif %}">
+                {{ t.status.replace('_', ' ').title() }}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="text-muted">No recent transactions yet.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Recent Notifications</span>
+    </div>
+    <div id="notificationsList">
+    {% if notifications %}
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        {% for n in notifications %}
+        <div style="padding:10px 12px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);font-size:13px;">
+          <div>{{ n.message }}</div>
+          <small class="text-muted">{{ n.created_at.strftime('%d %b %H:%M') }}</small>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted" style="font-size:14px;">No notifications yet.</p>
+    {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const dashboardCharts = {{ charts_json | safe }};
+  renderFinSyncDashboardCharts(dashboardCharts);
+
+  let currentLatestTxnId = {{ latest_txn_id | default(0) }};
+  let currentTxnCount = {{ summary.txn_count | default(0) }};
+
+  function renderRecentRowsSafe(items) {
+    const tbody = document.getElementById("recentTxnsBody");
+    if (!tbody) return;
+    tbody.innerHTML = "";
+    items.forEach((t) => {
+      const tr = document.createElement("tr");
+
+      const tdDate = document.createElement("td");
+      tdDate.textContent = t.date;
+      tr.appendChild(tdDate);
+
+      const tdMerch = document.createElement("td");
+      const strong = document.createElement("strong");
+      strong.textContent = t.merchant;
+      tdMerch.appendChild(strong);
+      if (t.description) {
+        tdMerch.appendChild(document.createElement("br"));
+        const small = document.createElement("small");
+        small.className = "text-muted";
+        small.textContent = t.description;
+        tdMerch.appendChild(small);
+      }
+      tr.appendChild(tdMerch);
+
+      const tdCat = document.createElement("td");
+      const catBadge = document.createElement("span");
+      catBadge.className = "badge badge-gray";
+      catBadge.textContent = t.category;
+      tdCat.appendChild(catBadge);
+      tr.appendChild(tdCat);
+
+      const tdMethod = document.createElement("td");
+      tdMethod.textContent = t.payment_method;
+      tr.appendChild(tdMethod);
+
+      const tdType = document.createElement("td");
+      tdType.textContent = t.transaction_type.charAt(0).toUpperCase() + t.transaction_type.slice(1);
+      tr.appendChild(tdType);
+
+      const tdAmt = document.createElement("td");
+      tdAmt.style.fontWeight = "700";
+      let prefix = "";
+      if (t.transaction_type === "credit" || t.transaction_type === "refund") {
+        tdAmt.className = "text-green";
+        prefix = "+";
+      } else if (t.transaction_type === "debit") {
+        tdAmt.className = "text-red";
+        prefix = "-";
+      } else {
+        tdAmt.className = "text-blue";
+      }
+      tdAmt.textContent = prefix + t.amount_formatted;
+      tr.appendChild(tdAmt);
+
+      const tdStatus = document.createElement("td");
+      const stBadge = document.createElement("span");
+      stBadge.className =
+        "badge " +
+        (t.status === "completed" ? "badge-green" : t.status === "failed" ? "badge-red" : "badge-amber");
+      stBadge.textContent = t.status.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+      tdStatus.appendChild(stBadge);
+      tr.appendChild(tdStatus);
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderNotificationsSafe(items) {
+    const box = document.getElementById("notificationsList");
+    if (!box) return;
+    if (!items || !items.length) {
+      box.innerHTML = '<p class="text-muted" style="font-size:14px;">No notifications yet.</p>';
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;flex-direction:column;gap:10px;";
+    items.forEach((n) => {
+      const card = document.createElement("div");
+      card.style.cssText =
+        "padding:10px 12px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);font-size:13px;";
+      const msg = document.createElement("div");
+      msg.textContent = n.message;
+      const dt = document.createElement("small");
+      dt.className = "text-muted";
+      dt.textContent = n.created_at;
+      card.appendChild(msg);
+      card.appendChild(dt);
+      wrap.appendChild(card);
+    });
+    box.innerHTML = "";
+    box.appendChild(wrap);
+  }
+
+  async function pollLiveDashboard() {
+    try {
+      const res = await fetch("{{ url_for('dashboard.live_dashboard_data') }}", {
+        headers: { Accept: "application/json" },
+      });
+      if (!res.ok) return;
+      const payload = await res.json();
+      if (payload.latest_txn_id !== currentLatestTxnId || payload.txn_count !== currentTxnCount) {
+        if (document.getElementById("emptyDashboardState")) {
+          window.location.reload();
+          return;
+        }
+        currentLatestTxnId = payload.latest_txn_id;
+        currentTxnCount = payload.txn_count;
+
+        const s = payload.summary;
+        document.getElementById("kpiBalance").textContent = s.total_recorded_balance;
+        document.getElementById("kpiAccountCount").textContent = `Across ${s.account_count} tracked account(s)`;
+        document.getElementById("kpiIncome").textContent = s.total_income;
+        document.getElementById("kpiExpenses").textContent = s.total_expenses;
+        const netEl = document.getElementById("kpiNetFlow");
+        netEl.textContent = s.net_cash_flow;
+        netEl.className = "kpi-value " + (s.net_cash_flow_positive ? "text-green" : "text-red");
+        document.getElementById("kpiMonthlySpend").textContent = s.monthly_spending;
+        const budEl = document.getElementById("kpiRemainingBudget");
+        budEl.textContent = s.remaining_budget;
+        budEl.className = "kpi-value " + (s.has_budget && !s.remaining_budget_positive ? "text-red" : "text-blue");
+
+        renderFinSyncDashboardCharts(payload.charts);
+        renderRecentRowsSafe(payload.recent_transactions);
+        renderNotificationsSafe(payload.notifications);
+
+        if (payload.recent_transactions.length && window.showToast) {
+          const latest = payload.recent_transactions[0];
+          window.showToast(
+            `Live Sync: ${latest.merchant} (${latest.amount_formatted}) added automatically.`,
+            "success"
+          );
+        }
+      }
+    } catch (_) {
+      // Ignore transient network errors while polling
+    }
+  }
+
+  setInterval(pollLiveDashboard, 4000);
+</script>
+{% endblock %}

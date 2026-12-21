@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+{% block title %}Bank Accounts | FinSync{% endblock %}
+{% block page_title %}Bank Accounts{% endblock %}
+{% block page_subtitle %}Manage multiple manually tracked accounts safely without banking credentials{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <i data-lucide="shield-alert" width="18" height="18"></i>
+  <span>
+    <strong>Security Guarantee:</strong> Never enter full bank account numbers, debit/credit card numbers, ATM PINs, UPI PINs, or OTPs. Only masked last-4 digits (e.g., <code>XX1234</code>) are stored.
+  </span>
+</div>
+
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
+  <div class="card" style="padding:14px 20px;">
+    <small class="text-muted">Combined Tracked Balance</small>
+    <div style="font-size:24px;font-weight:800;">{{ combined_balance }}</div>
+  </div>
+  <button type="button" class="btn btn-primary" onclick="openModal('addAccountModal')">
+    <i data-lucide="plus" width="16" height="16"></i> Add Bank Account
+  </button>
+</div>
+
+{% if account_cards %}
+<div class="grid-3" style="margin-bottom:24px;">
+  {% for item in account_cards %}
+  {% set a = item.account %}
+  <div class="card card-hover">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
+      <div>
+        <span class="badge badge-blue">{{ a.account_type }}</span>
+        <h3 style="margin-top:8px;">{{ a.account_nickname }}</h3>
+        <p class="text-muted" style="font-size:13px;">{{ a.bank_name }} &bull; {{ a.masked_account }}</p>
+      </div>
+      <span class="badge badge-gray">{{ item.txn_count }} txns</span>
+    </div>
+
+    <div style="margin:14px 0;padding:12px;background:var(--surface-alt);border-radius:12px;">
+      <small class="text-muted">Recorded Balance</small>
+      <div style="font-size:22px;font-weight:800;">{{ item.current_balance_formatted }}</div>
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:6px;">
+        <span class="text-green">+{{ item.credits_formatted }}</span>
+        <span class="text-red">-{{ item.debits_formatted }}</span>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <a href="{{ url_for('accounts.manage_accounts', account_id=a.id) }}" class="btn btn-secondary btn-sm">History</a>
+      <button
+        type="button"
+        class="btn btn-secondary btn-sm"
+        onclick="openEditAccount('{{ a.id }}', '{{ a.bank_name }}', '{{ a.account_nickname }}', '{{ a.account_type }}', '{{ '%.2f'|format(a.opening_balance) }}')"
+      >Edit</button>
+      <form method="POST" action="{{ url_for('accounts.manage_accounts') }}" onsubmit="return confirm('Remove this bank account? Transactions will be preserved as unassigned.');">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+        <input type="hidden" name="action" value="delete" />
+        <input type="hidden" name="account_id" value="{{ a.id }}" />
+        <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="empty-state" style="margin-bottom:24px;">
+  <i data-lucide="landmark" width="36" height="36" class="text-blue"></i>
+  <h3>No Bank Accounts Added Yet</h3>
+  <p>Add your savings, student, or digital wallet accounts using only a nickname and last 4 masked digits.</p>
+  <button type="button" class="btn btn-primary" onclick="openModal('addAccountModal')">Add Your First Account</button>
+</div>
+{% endif %}
+
+{% if selected_account %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">History for {{ selected_account.account_nickname }} ({{ selected_account.masked_account }})</span>
+  </div>
+  {% if selected_history %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Date</th><th>Merchant</th><th>Category</th><th>Method</th><th>Type</th><th>Amount</th></tr>
+      </thead>
+      <tbody>
+        {% for t in selected_history %}
+        <tr>
+          <td>{{ t.transaction_date.strftime('%d %b %Y') }}</td>
+          <td>{{ t.merchant }}</td>
+          <td>{{ t.category }}</td>
+          <td>{{ t.payment_method }}</td>
+          <td>{{ t.transaction_type.title() }}</td>
+          <td style="font-weight:700;">{{ format_inr(t.amount_paise) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="text-muted">No transactions linked to this account yet.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+<!-- Add Account Modal -->
+<div class="modal-backdrop" id="addAccountModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <span class="card-title">Add Tracked Bank Account</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('addAccountModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('accounts.manage_accounts') }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="add" />
+      <div class="form-group">
+        <label>Bank Name *</label>
+        <input type="text" name="bank_name" class="form-control" required placeholder="e.g. HDFC Bank, SBI, ICICI" />
+      </div>
+      <div class="form-group">
+        <label>Account Nickname *</label>
+        <input type="text" name="account_nickname" class="form-control" required placeholder="e.g. Primary Savings" />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Masked Last 4 Digits *</label>
+          <input type="text" name="masked_account" class="form-control" required maxlength="8" placeholder="XX1234" />
+        </div>
+        <div class="form-group">
+          <label>Account Type</label>
+          <select name="account_type" class="form-control">
+            {% for at in account_types %}
+              <option value="{{ at }}">{{ at }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Opening Balance (₹)</label>
+        <input type="number" step="0.01" name="opening_balance" class="form-control" value="0.00" />
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('addAccountModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Account Modal -->
+<div class="modal-backdrop" id="editAccountModal">
+  <div class="modal-card">
+    <div class="card-header">
+      <span class="card-title">Edit Bank Account</span>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="closeModal('editAccountModal')">&times;</button>
+    </div>
+    <form method="POST" action="{{ url_for('accounts.manage_accounts') }}" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="action" value="edit" />
+      <input type="hidden" name="account_id" id="edit_acct_id" />
+      <div class="form-group">
+        <label>Bank Name</label>
+        <input type="text" name="bank_name" id="edit_acct_bank" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>Account Nickname</label>
+        <input type="text" name="account_nickname" id="edit_acct_nick" class="form-control" required />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>Account Type</label>
+          <select name="account_type" id="edit_acct_type" class="form-control">
+            {% for at in account_types %}
+              <option value="{{ at }}">{{ at }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Opening Balance (₹)</label>
+          <input type="number" step="0.01" name="opening_balance" id="edit_acct_open" class="form-control" />
+        </div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('editAccountModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update Account</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function openEditAccount(id, bank, nick, type, openBal) {
+    document.getElementById("edit_acct_id").value = id;
+    document.getElementById("edit_acct_bank").value = bank;
+    document.getElementById("edit_acct_nick").value = nick;
+    document.getElementById("edit_acct_type").value = type;
+    document.getElementById("edit_acct_open").value = openBal;
+    openModal("editAccountModal");
+  }
+</script>
+{% endblock %}

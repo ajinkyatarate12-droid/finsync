@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block title %}Predictive Analytics &amp; Insights | FinSync{% endblock %}
+{% block page_title %}Predictive Analytics &amp; Smart Insights{% endblock %}
+{% block page_subtitle %}Scikit-learn Linear Regression forecasting, Isolation Forest anomaly detection, and spending trends{% endblock %}
+
+{% block content %}
+<!-- Monthly Expense Forecast -->
+<div class="card" style="margin-bottom:22px;background:linear-gradient(135deg, var(--navy), #1e3a8a);color:#fff;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
+    <div style="max-width:720px;">
+      <span class="sample-tag">ESTIMATE ONLY &bull; {{ data.forecast.method }} &bull; Confidence: {{ data.forecast.confidence }}</span>
+      <h2 style="margin:10px 0 4px;">Estimated Next Month Expenses</h2>
+      <p style="color:#cbd5e1;font-size:14px;">{{ data.forecast.note }}</p>
+    </div>
+    <div style="text-align:right;">
+      <div style="font-size:32px;font-weight:800;">
+        {% if data.forecast.available %}{{ data.forecast.estimated_next_month }}{% else %}Insufficient Data{% endif %}
+      </div>
+      {% if data.forecast.available %}
+        <small style="color:#93c5fd;">Based on {{ data.forecast.months_analyzed }} month(s) of debit history</small>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if data.has_data %}
+<!-- Forecast Chart + Isolation Forest Unusual Transactions -->
+<div class="grid-2" style="margin-bottom:22px;">
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Monthly Expense History &amp; Forecast</span>
+      <span class="badge badge-blue">Linear Regression</span>
+    </div>
+    <div class="chart-box"><canvas id="chartForecast"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">Unusual Spending Alerts (Isolation Forest)</span>
+      <span class="badge {% if data.anomalies.available %}badge-amber{% else %}badge-gray{% endif %}">ML Anomaly Check</span>
+    </div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:12px;">{{ data.anomalies.note }}</p>
+    {% if data.anomalies.available and data.anomalies['items'] %}
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        {% for a in data.anomalies['items'] %}
+        <div style="padding:10px 12px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <strong>{{ a.merchant }}</strong> <small class="text-muted">({{ a.date }} &bull; {{ a.category }})</small>
+            <div class="text-muted" style="font-size:12px;">{{ a.reason }}</div>
+          </div>
+          <strong class="text-red">{{ a.amount }}</strong>
+        </div>
+        {% endfor %}
+      </div>
+    {% elif data.anomalies.available %}
+      <p class="text-green" style="font-size:14px;font-weight:600;">No strong spending anomalies detected across analyzed transactions.</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid-2" style="margin-bottom:24px;">
+  <div class="card">
+    <div class="card-header"><span class="card-title">Automated Financial Observations</span></div>
+    {% if data.insights %}
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        {% for item in data.insights %}
+        <div style="padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-alt);">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+            <strong>{{ item.title }}</strong>
+            <span class="badge {% if item.type == 'danger' %}badge-red{% elif item.type == 'warning' %}badge-amber{% elif item.type == 'success' %}badge-green{% else %}badge-blue{% endif %}">
+              {{ item.type.title() }}
+            </span>
+          </div>
+          <p class="text-muted" style="font-size:14px;">{{ item.message }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="text-muted">Keep adding transactions across months to unlock trend comparisons and alerts.</p>
+    {% endif %}
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="card-title">Recurring Subscriptions &amp; Payments</span></div>
+    {% if data.recurring %}
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Merchant</th><th>Category</th><th>Count</th><th>Avg Amount</th></tr></thead>
+          <tbody>
+            {% for r in data.recurring %}
+            <tr>
+              <td><strong>{{ r.merchant }}</strong><br /><small class="text-muted">Last: {{ r.last_date }}</small></td>
+              <td>{{ r.category }}</td>
+              <td>{{ r.count }}</td>
+              <td class="text-red"><strong>{{ r.avg_amount_formatted }}</strong></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="text-muted">No recurring payments detected yet.</p>
+    {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="empty-state">
+  <h3>No Data for Predictive Analytics Yet</h3>
+  <p>Add transactions or load synthetic demo data from the Overview page to unlock Linear Regression forecasts and Isolation Forest checks.</p>
+  <a href="{{ url_for('dashboard.overview') }}" class="btn btn-primary">Go to Overview</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const fcData = {{ data.chart_json | safe }};
+  const fcCanvas = document.getElementById("chartForecast");
+  if (fcCanvas && window.Chart && fcData.labels.length) {
+    new Chart(fcCanvas, {
+      type: "line",
+      data: {
+        labels: fcData.labels,
+        datasets: [
+          {
+            label: "Actual Monthly Spend (₹)",
+            data: fcData.actual,
+            borderColor: "#2563EB",
+            backgroundColor: "rgba(37, 99, 235, 0.14)",
+            fill: true,
+            tension: 0.25
+          },
+          {
+            label: "Predicted Next Month (₹)",
+            data: fcData.predicted,
+            borderColor: "#F59E0B",
+            borderDash: [6, 6],
+            backgroundColor: "rgba(245, 158, 11, 0.16)",
+            tension: 0.2
+          }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+</script>
+{% endblock %}

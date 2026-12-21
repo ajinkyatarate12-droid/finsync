@@ -1,0 +1,273 @@
+{% extends "base.html" %}
+{% block title %}Smart Import | FinSync{% endblock %}
+{% block page_title %}Smart Import{% endblock %}
+{% block page_subtitle %}Extract transactions locally from UPI screenshots, receipts, bank PDFs, CSV, and Excel files{% endblock %}
+
+{% block content %}
+<div class="info-banner">
+  <i data-lucide="shield-check" width="18" height="18"></i>
+  <span><strong>100% Local Smart Import:</strong> EasyOCR, OpenCV, pdfplumber, and Pandas run locally on your machine. RapidFuzz scores potential duplicates for review without automatically deleting legitimate transactions.</span>
+</div>
+
+{% if stage == 'upload' %}
+<div class="grid-2" style="margin-bottom:20px;">
+  <!-- 1. UPI Payment Screenshot (OCR) -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">1. UPI Payment Screenshot (OCR)</span>
+      <a href="{{ url_for('importer.download_sample_screenshot') }}" class="btn btn-secondary btn-sm">
+        <i data-lucide="download" width="14" height="14"></i> Sample PNG
+      </a>
+    </div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:14px;">
+      Upload a Google Pay, PhonePe, Paytm, or BHIM payment confirmation screenshot (.png, .jpg).
+    </p>
+    <form method="POST" action="{{ url_for('importer.import_csv') }}" enctype="multipart/form-data" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="step" value="upload" />
+      <input type="hidden" name="import_mode" value="upi_screenshot" />
+      <div class="form-group">
+        <label>Screenshot Image *</label>
+        <input type="file" name="statement_file" accept=".png,.jpg,.jpeg,.webp" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>Assign to Bank Account (Optional)</label>
+        <select name="account_id" class="form-control">
+          <option value="">-- Unassigned --</option>
+          {% for a in accounts %}
+            <option value="{{ a.id }}">{{ a.account_nickname }} ({{ a.masked_account }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Run OCR &amp; Preview</button>
+    </form>
+  </div>
+
+  <!-- 2. Shopping Receipt (OCR) -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">2. Shopping Receipt (OCR)</span>
+      <span class="badge badge-blue">OpenCV + EasyOCR</span>
+    </div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:14px;">
+      Upload a clear photo or scan of a printed store/restaurant bill (.png, .jpg) to extract store name, total, and date.
+    </p>
+    <form method="POST" action="{{ url_for('importer.import_csv') }}" enctype="multipart/form-data" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="step" value="upload" />
+      <input type="hidden" name="import_mode" value="receipt" />
+      <div class="form-group">
+        <label>Receipt Image *</label>
+        <input type="file" name="statement_file" accept=".png,.jpg,.jpeg,.webp" class="form-control" required />
+      </div>
+      <div class="form-group">
+        <label>Assign to Bank Account (Optional)</label>
+        <select name="account_id" class="form-control">
+          <option value="">-- Unassigned --</option>
+          {% for a in accounts %}
+            <option value="{{ a.id }}">{{ a.account_nickname }} ({{ a.masked_account }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn btn-primary">Scan Receipt &amp; Preview</button>
+    </form>
+  </div>
+
+  <!-- 3. Bank Statement PDF -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">3. Bank Statement PDF</span>
+      <a href="{{ url_for('importer.download_sample_pdf') }}" class="btn btn-secondary btn-sm">
+        <i data-lucide="download" width="14" height="14"></i> Sample PDF
+      </a>
+    </div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:14px;">
+      Supports standard text-based tabular statements (HDFC, SBI, ICICI, Kotak, Axis, FinSync PDFs). Scanned image PDFs are not universally supported.
+    </p>
+    <form method="POST" action="{{ url_for('importer.import_csv') }}" enctype="multipart/form-data" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="step" value="upload" />
+      <input type="hidden" name="import_mode" value="pdf" />
+      <div class="form-group">
+        <label>PDF Statement (.pdf) *</label>
+        <input type="file" name="statement_file" accept=".pdf" class="form-control" required />
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>PDF Password (if locked)</label>
+          <input type="password" name="pdf_password" class="form-control" placeholder="Optional" />
+        </div>
+        <div class="form-group">
+          <label>Bank Account</label>
+          <select name="account_id" class="form-control">
+            <option value="">-- Unassigned --</option>
+            {% for a in accounts %}
+              <option value="{{ a.id }}">{{ a.account_nickname }} ({{ a.masked_account }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Extract &amp; Preview PDF</button>
+    </form>
+  </div>
+
+  <!-- 4. CSV & Excel Workbook -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">4. CSV &amp; Excel Files (.csv, .xlsx)</span>
+      <div style="display:flex;gap:6px;">
+        <a href="{{ url_for('importer.download_sample_csv') }}" class="btn btn-secondary btn-sm">Sample CSV</a>
+        <a href="{{ url_for('importer.download_sample_excel') }}" class="btn btn-secondary btn-sm">Sample XLSX</a>
+      </div>
+    </div>
+    <p class="text-muted" style="font-size:13px;margin-bottom:14px;">
+      Upload CSV or Excel spreadsheets exported from your bank or personal tracker, map columns, and check RapidFuzz duplicates.
+    </p>
+    <form method="POST" action="{{ url_for('importer.import_csv') }}" enctype="multipart/form-data" data-loading="true">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+      <input type="hidden" name="step" value="upload" />
+      <input type="hidden" name="import_mode" value="tabular" />
+      <div class="form-group">
+        <label>Select CSV or Excel File (.csv, .xlsx, .xls) *</label>
+        <input type="file" name="statement_file" accept=".csv,.xlsx,.xls" class="form-control" required />
+      </div>
+      <button type="submit" class="btn btn-primary">Upload &amp; Map Columns</button>
+    </form>
+  </div>
+</div>
+
+{% elif stage == 'map' %}
+<div class="card">
+  <div class="card-header"><span class="card-title">Step 2: Map Columns ({{ source_label }})</span></div>
+  <form method="POST" action="{{ url_for('importer.import_csv') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="step" value="preview" />
+
+    <div class="grid-3">
+      {% set fields = [('date', 'Date *'), ('amount', 'Amount *'), ('merchant', 'Merchant'), ('description', 'Description'), ('type', 'Transaction Type'), ('category', 'Category'), ('payment_method', 'Payment Method'), ('reference', 'Reference / UTR')] %}
+      {% for key, label in fields %}
+      <div class="form-group">
+        <label>{{ label }}</label>
+        <select name="col_{{ key }}" class="form-control">
+          <option value="">-- Not Mapped --</option>
+          {% for h in headers %}
+            <option value="{{ h }}" {% if guessed_map[key] == h %}selected{% endif %}>{{ h }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endfor %}
+
+      <div class="form-group">
+        <label>Assign to Bank Account (Optional)</label>
+        <select name="account_id" class="form-control">
+          <option value="">-- Unassigned --</option>
+          {% for a in accounts %}
+            <option value="{{ a.id }}">{{ a.account_nickname }} ({{ a.masked_account }})</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;margin-top:10px;">
+      <a href="{{ url_for('importer.import_csv') }}" class="btn btn-secondary">Back</a>
+      <button type="submit" class="btn btn-primary">Preview &amp; Check Duplicates</button>
+    </div>
+  </form>
+</div>
+
+{% elif stage == 'preview' %}
+<div class="card">
+  <div class="card-header">
+    <span class="card-title">Step 3: Editable Preview &amp; Duplicate Review ({{ source_label or 'Statement' }})</span>
+    <span class="badge badge-blue">{{ preview_items|length }} row(s)</span>
+  </div>
+
+  {% if ocr_raw_lines %}
+  <details style="margin-bottom:16px;padding:10px 14px;border-radius:10px;background:var(--surface-alt);border:1px solid var(--border);">
+    <summary style="cursor:pointer;font-weight:600;font-size:13px;">View Raw EasyOCR Text ({{ ocr_raw_lines|length }} lines detected)</summary>
+    <pre style="margin-top:8px;font-size:12px;white-space:pre-wrap;color:var(--text-muted);">{{ ocr_raw_lines|join('\n') }}</pre>
+  </details>
+  {% endif %}
+
+  <form method="POST" action="{{ url_for('importer.import_csv') }}" data-loading="true">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+    <input type="hidden" name="step" value="confirm" />
+    <input type="hidden" name="row_count" value="{{ preview_items|length }}" />
+    <input type="hidden" name="account_id" value="{{ account_id or '' }}" />
+
+    <div class="table-wrap" style="margin-bottom:16px;">
+      <table>
+        <thead>
+          <tr>
+            <th>Import?</th>
+            <th>Date</th>
+            <th>Merchant</th>
+            <th>Amount (₹)</th>
+            <th>Type</th>
+            <th>Category</th>
+            <th>Method</th>
+            <th>Reference</th>
+            <th>Duplicate / Validation</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in preview_items %}
+          <tr>
+            <td>
+              <input type="checkbox" name="include_{{ item.idx }}" {% if item.include %}checked{% endif %} />
+            </td>
+            <td><input type="date" name="date_{{ item.idx }}" value="{{ item.date }}" class="form-control" style="min-width:130px;padding:6px;" /></td>
+            <td><input type="text" name="merchant_{{ item.idx }}" value="{{ item.merchant }}" class="form-control" style="min-width:140px;padding:6px;" /></td>
+            <td><input type="text" name="amount_{{ item.idx }}" value="{{ item.amount }}" class="form-control" style="width:95px;padding:6px;" /></td>
+            <td>
+              <select name="type_{{ item.idx }}" class="form-control" style="padding:6px;">
+                {% for tt in txn_types %}
+                  <option value="{{ tt }}" {% if item.type == tt %}selected{% endif %}>{{ tt }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select name="category_{{ item.idx }}" class="form-control" style="padding:6px;">
+                {% for c in categories %}
+                  <option value="{{ c }}" {% if item.category == c %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <select name="payment_method_{{ item.idx }}" class="form-control" style="padding:6px;">
+                {% for pm in payment_methods %}
+                  <option value="{{ pm }}" {% if item.payment_method == pm %}selected{% endif %}>{{ pm }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <input type="text" name="reference_{{ item.idx }}" value="{{ item.reference }}" class="form-control" style="width:120px;padding:6px;" />
+              <input type="hidden" name="description_{{ item.idx }}" value="{{ item.description }}" />
+            </td>
+            <td>
+              {% if item.errors %}
+                <span class="badge badge-red">{{ item.errors|join(', ') }}</span>
+              {% elif item.is_duplicate %}
+                <span class="badge badge-red">High Dup ({{ item.dup_score }}%)</span>
+                <br /><small class="text-muted">{{ item.dup_reasons|join(', ') }}</small>
+              {% elif item.is_uncertain_dup %}
+                <span class="badge badge-amber">Review ({{ item.dup_score }}%)</span>
+                <br /><small class="text-muted">{{ item.dup_reasons|join(', ') }}</small>
+              {% else %}
+                <span class="badge badge-green">Ready</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="display:flex;gap:10px;">
+      <a href="{{ url_for('importer.import_csv') }}" class="btn btn-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">Confirm Import</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

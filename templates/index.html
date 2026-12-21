@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block title %}FinSync | Smart Finance Dashboard{% endblock %}
+
+{% block shell %}
+<nav class="landing-nav">
+  <a href="{{ url_for('home') }}" class="brand-logo">
+    <span class="brand-mark">FS</span>
+    <span>Fin<span class="accent">Sync</span></span>
+  </a>
+
+  <div class="landing-links">
+    <a href="#features">Features</a>
+    <a href="#how-it-works">How It Works</a>
+    <a href="#security">Privacy &amp; Security</a>
+    <a href="#about">About</a>
+  </div>
+
+  <div class="landing-actions">
+    {% if current_user.is_authenticated %}
+      <a href="{{ url_for('dashboard.overview') }}" class="btn btn-primary">Open Dashboard</a>
+    {% else %}
+      <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">Login</a>
+      <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Get Started</a>
+    {% endif %}
+  </div>
+</nav>
+
+<section class="hero-section">
+  <div>
+    <div class="hero-pill">
+      <i data-lucide="shield-check" width="15" height="15"></i>
+      UNIFIED UPI &amp; BANK TRACKER
+    </div>
+    <h1 class="hero-title">All Your Finances.<br /><span>One Place.</span></h1>
+    <p class="hero-desc">
+      Track your UPI payments, bank transactions, income and expenses with one intelligent financial dashboard.
+    </p>
+    <div class="hero-cta">
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('dashboard.overview') }}" class="btn btn-primary btn-lg">Go to Dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Get Started Free</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-secondary btn-lg">Login to Account</a>
+      {% endif %}
+    </div>
+    <div class="hero-trust">
+      <span><i data-lucide="check-circle-2" width="15" height="15" class="text-green"></i> Zero Bank Credentials Needed</span>
+      <span><i data-lucide="check-circle-2" width="15" height="15" class="text-green"></i> Smart SMS Parser Simulator</span>
+      <span><i data-lucide="check-circle-2" width="15" height="15" class="text-green"></i> CSV &amp; PDF Reports</span>
+    </div>
+  </div>
+
+  <!-- Clearly Labelled Sample Data Preview -->
+  <div class="preview-shell">
+    <div class="preview-header">
+      <div>
+        <div style="font-weight:700;font-size:15px;">FinSync Overview</div>
+        <small style="color:#94a3b8;">Tracked Balance Preview</small>
+      </div>
+      <span class="sample-tag">SAMPLE PREVIEW DATA</span>
+    </div>
+
+    <div class="preview-kpis">
+      <div class="preview-kpi">
+        <small>Recorded Balance (Sample)</small>
+        <strong>₹34,620.00</strong>
+      </div>
+      <div class="preview-kpi">
+        <small>Monthly Spending (Sample)</small>
+        <strong style="color:#fca5a5;">₹8,650.00</strong>
+      </div>
+      <div class="preview-kpi">
+        <small>Total Income (Sample)</small>
+        <strong style="color:#86efac;">₹25,000.00</strong>
+      </div>
+      <div class="preview-kpi">
+        <small>Remaining Budget (Sample)</small>
+        <strong style="color:#93c5fd;">₹6,350.00</strong>
+      </div>
+    </div>
+
+    <div class="preview-list">
+      <div class="preview-row">
+        <div><strong>Tech Internship Stipend</strong><br /><small style="color:#94a3b8;">Bank Transfer &bull; Salary</small></div>
+        <span style="color:#86efac;font-weight:700;">+₹25,000.00</span>
+      </div>
+      <div class="preview-row">
+        <div><strong>Swiggy Order</strong><br /><small style="color:#94a3b8;">Google Pay &bull; Food and Dining</small></div>
+        <span style="color:#fca5a5;font-weight:700;">-₹340.00</span>
+      </div>
+      <div class="preview-row">
+        <div><strong>Uber Campus Ride</strong><br /><small style="color:#94a3b8;">PhonePe &bull; Transportation</small></div>
+        <span style="color:#fca5a5;font-weight:700;">-₹260.00</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="landing-section">
+  <div class="section-header">
+    <h2>Built for Modern UPI &amp; Multi-Bank Tracking</h2>
+    <p>Every tool you need to understand where your money goes across Google Pay, PhonePe, Paytm, BHIM UPI, cards, and bank accounts.</p>
+  </div>
+  <div class="grid-3">
+    <div class="card card-hover">
+      <i data-lucide="smartphone" width="24" height="24" class="text-blue"></i>
+      <h3 style="margin:12px 0 6px;">Unified UPI &amp; Bank View</h3>
+      <p class="text-muted">Group transactions by Google Pay, PhonePe, Paytm, BHIM UPI, cards, cash, and multiple bank accounts without double-counting self-transfers.</p>
+    </div>
+    <div class="card card-hover">
+      <i data-lucide="message-square-code" width="24" height="24" class="text-blue"></i>
+      <h3 style="margin:12px 0 6px;">Regex SMS Parser &amp; Simulator</h3>
+      <p class="text-muted">Automatically extracts amount, merchant, bank account mask, and payment channel from synthetic bank SMS alerts while ignoring OTPs and promos.</p>
+    </div>
+    <div class="card card-hover">
+      <i data-lucide="pie-chart" width="24" height="24" class="text-blue"></i>
+      <h3 style="margin:12px 0 6px;">Pandas Analytics &amp; Insights</h3>
+      <p class="text-muted">Analyze daily, weekly, monthly, and yearly trends with Chart.js visualizations, recurring detection, and scikit-learn spending estimates.</p>
+    </div>
+    <div class="card card-hover">
+      <i data-lucide="piggy-bank" width="24" height="24" class="text-blue"></i>
+      <h3 style="margin:12px 0 6px;">Smart Monthly Budgets</h3>
+      <p class="text-muted">Set overall and category-wise monthly limits with real-time progress bars and automatic threshold alerts at 80% and 100%.</p>
+    </div>
+    <div class="card card-hover">
+      <i data-lucide="upload-cloud" width="24" height="24" class="text-blue"></i>
+      <h3 style="margin:12px 0 6px;">CSV Import &amp; PDF Reports</h3>
+      <p class="text-muted">Map bank statement CSV columns with duplicate checks, and download FinSync-branded PDF and CSV reports anytime.</p>
+    </div>
+    <div class="card card-hover">
+      <i data-lucide="refresh-cw" width="24" height="24" class="text-blue"></i>
+      <h3 style="margin:12px 0 6px;">REST API &amp; Cloud Sync Ready</h3>
+      <p class="text-muted">Token-authenticated REST API endpoints ready for Android companion integration and PostgreSQL deployment across devices.</p>
+    </div>
+  </div>
+</section>
+
+<section id="how-it-works" class="landing-section">
+  <div class="section-header">
+    <h2>How FinSync Works</h2>
+    <p>A clean, beginner-friendly workflow from transaction capture to actionable financial insights.</p>
+  </div>
+  <div class="grid-4">
+    <div class="card">
+      <span class="badge badge-blue">Step 1</span>
+      <h4 style="margin:10px 0 6px;">Add Tracked Accounts</h4>
+      <p class="text-muted" style="font-size:14px;">Register your bank accounts using only nicknames and last 4 masked digits.</p>
+    </div>
+    <div class="card">
+      <span class="badge badge-blue">Step 2</span>
+      <h4 style="margin:10px 0 6px;">Record or Parse SMS</h4>
+      <p class="text-muted" style="font-size:14px;">Log transactions manually, import CSV statements, or test the SMS Parser Simulator.</p>
+    </div>
+    <div class="card">
+      <span class="badge badge-blue">Step 3</span>
+      <h4 style="margin:10px 0 6px;">Auto-Categorize</h4>
+      <p class="text-muted" style="font-size:14px;">Python keyword rules and ML classification sort spending into 14 clear categories.</p>
+    </div>
+    <div class="card">
+      <span class="badge badge-blue">Step 4</span>
+      <h4 style="margin:10px 0 6px;">Track &amp; Export</h4>
+      <p class="text-muted" style="font-size:14px;">Monitor budgets, view smart insights, and export branded PDF/CSV reports.</p>
+    </div>
+  </div>
+</section>
+
+<section id="security" class="landing-section">
+  <div class="card" style="padding:32px;background:var(--navy);color:#f8fafc;">
+    <div class="grid-2" style="align-items:center;">
+      <div>
+        <span class="sample-tag">PRIVACY-FIRST ARCHITECTURE</span>
+        <h2 style="margin:12px 0;font-size:28px;">Your Banking Credentials Stay Yours</h2>
+        <p style="color:#cbd5e1;margin-bottom:16px;">
+          FinSync is a personal transaction tracking and analytics tool — never a payment processor. We never request bank passwords, UPI PINs, OTPs, ATM PINs, or full card numbers.
+        </p>
+        <ul style="list-style:none;display:grid;gap:8px;color:#cbd5e1;font-size:14px;">
+          <li>&bull; Werkzeug salted password hashing &amp; Flask-WTF CSRF protection</li>
+          <li>&bull; Strict user-level database isolation &amp; SHA-256 API tokens</li>
+          <li>&bull; Integer-paise storage prevents floating-point rounding errors</li>
+          <li>&bull; SMS simulator hashes message fingerprints without storing raw SMS text</li>
+        </ul>
+      </div>
+      <div class="card" style="background:#1e293b;border-color:#334155;color:#f8fafc;">
+        <h3 style="margin-bottom:10px;">Android Integration Transparency</h3>
+        <p style="color:#cbd5e1;font-size:14px;">
+          Web browsers cannot read a phone's SMS inbox directly. FinSync separates the web dashboard from an optional, permission-based Android companion workflow using our authenticated REST API, respecting Android security boundaries and Google Play SMS policies.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="landing-section">
+  <div class="card" style="text-align:center;padding:36px;">
+    <h2 style="margin-bottom:10px;">About the FinSync Project</h2>
+    <p class="text-muted" style="max-width:740px;margin:0 auto 20px;">
+      Developed as a first-year Information Technology Python course project, FinSync demonstrates full-stack web engineering with Python, Flask, SQLAlchemy, Pandas, Scikit-learn, Chart.js, Regular Expressions, and REST API design.
+    </p>
+    <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg">Create Free Account</a>
+  </div>
+</section>
+
+<footer style="text-align:center;padding:28px 6%;border-top:1px solid var(--border);background:var(--surface);color:var(--text-muted);font-size:14px;">
+  <strong>FinSync</strong> &mdash; All Your Finances. One Place. &bull; Python Course Project
+</footer>
+{% endblock %}

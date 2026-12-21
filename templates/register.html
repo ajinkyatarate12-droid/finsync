@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Register | FinSync{% endblock %}
+
+{% block shell %}
+<div class="auth-page">
+  <div class="auth-card">
+    <div style="text-align:center;margin-bottom:22px;">
+      <a href="{{ url_for('home') }}" class="brand-logo" style="justify-content:center;margin-bottom:8px;">
+        <span class="brand-mark">FS</span>
+        <span>Fin<span class="accent">Sync</span></span>
+      </a>
+      <h2 style="font-size:22px;margin-bottom:4px;">Create Your FinSync Account</h2>
+      <p class="text-muted" style="font-size:14px;">All Your Finances. One Place.</p>
+    </div>
+
+    <form method="POST" action="{{ url_for('auth.register') }}" data-loading="true">
+      {{ form.hidden_tag() }}
+
+      <div class="form-group">
+        <label for="name">Full Name</label>
+        {{ form.name(class="form-control", id="name", placeholder="e.g. Ajinkya Tarate") }}
+        {% for err in form.name.errors %}
+          <small class="text-red">{{ err }}</small>
+        {% endfor %}
+      </div>
+
+      <div class="form-group">
+        <label for="reg_email">Email Address</label>
+        {{ form.email(class="form-control", id="reg_email", placeholder="you@example.com") }}
+        {% for err in form.email.errors %}
+          <small class="text-red">{{ err }}</small>
+        {% endfor %}
+      </div>
+
+      <div class="form-group">
+        <label for="reg_password">Password (min 8 characters)</label>
+        <div class="password-wrapper">
+          {{ form.password(class="form-control", id="reg_password", placeholder="Create a strong password") }}
+          <button type="button" class="toggle-password-btn" data-target="reg_password" aria-label="Show password">
+            <i data-lucide="eye" width="17" height="17"></i>
+          </button>
+        </div>
+        {% for err in form.password.errors %}
+          <small class="text-red">{{ err }}</small>
+        {% endfor %}
+      </div>
+
+      <div class="form-group">
+        <label for="reg_confirm">Confirm Password</label>
+        <div class="password-wrapper">
+          {{ form.confirm_password(class="form-control", id="reg_confirm", placeholder="Re-enter password") }}
+          <button type="button" class="toggle-password-btn" data-target="reg_confirm" aria-label="Show password">
+            <i data-lucide="eye" width="17" height="17"></i>
+          </button>
+        </div>
+        {% for err in form.confirm_password.errors %}
+          <small class="text-red">{{ err }}</small>
+        {% endfor %}
+      </div>
+
+      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:6px;">Create Account</button>
+    </form>
+
+    <p style="text-align:center;margin-top:18px;font-size:14px;color:var(--text-muted);">
+      Already registered? <a href="{{ url_for('auth.login') }}" class="text-blue" style="font-weight:600;">Login here</a>
+    </p>
+  </div>
+</div>
+{% endblock %}
