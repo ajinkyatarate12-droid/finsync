@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # FinSync – Smart Unified UPI and Bank Transaction Tracker (v2)
 
 **Tagline:** *All Your Finances. One Place.*  
@@ -92,3 +93,6 @@ pytest -v
 - **Future Scope (Year 2):** Permission-based Android `NotificationListenerService` companion for automatic SMS/UPI sync, OCR table tuning, and cloud deployment with PostgreSQL + HTTPS.
 
 *(See [docs/CLASS_PRESENTATION_SCRIPT.md](docs/CLASS_PRESENTATION_SCRIPT.md) for the updated class demonstration script and viva Q&A.)*
+=======
+# finsync
+>>>>>>> 63920605eb250dbd945e6916a957abc6137a6441
